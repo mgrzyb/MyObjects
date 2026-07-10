@@ -1,3 +1,4 @@
+using System.Linq;
 using MyObjects.Identity;
 using NHibernate.Linq;
 using System.Threading;
@@ -21,18 +22,17 @@ public class AuthenticateUser : Command<Reference<User>?>
 
         public override async Task<Reference<User>?> Handle(AuthenticateUser command, CancellationToken cancellationToken)
         {
-            var identity = await command.Credentials.TryResolveIdentity(this.Session);
-            if (identity == null)
-                return null;
-
-            var result = await identity.VerifyCredentials(command.Credentials);
-            if (!result)
-                return null;
-
-            var user = await this.Session.Query<User>().SingleOrDefaultAsync(x => x.Identity == identity);
+            var user = await this.Session.Query<User>().SingleOrDefaultAsync(
+                UserIdentity.MatchPrincipalByUsername<User>(command.Credentials.Username), 
+                cancellationToken: cancellationToken);
+            
             if (user == null)
                 return null;
 
+            var result = await user.Identity.VerifyCredentials(command.Credentials);
+            if (!result)
+                return null;
+            
             return user.GetReference();
         }
     }

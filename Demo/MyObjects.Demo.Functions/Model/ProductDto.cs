@@ -6,24 +6,25 @@ using MyObjects.Demo.Model.Products.Commands;
 
 namespace MyObjects.Demo.Functions.Model;
 
-public partial class ProductProjectionDto : IDtoFor<Product>
+public partial class ProductProjectionDto : IEgressDtoFor<Product>
 {
     public int Id { get; set; }
     public IEnumerable<string> Categories { get; set; }
 }
 
-public partial class ProductDto : IDtoFor<Product>
+public partial class ProductDto : IEgressDtoFor<Product>
 {
     public VersionedReferenceDto<Product> Ref { get; set; }
     public IEnumerable<int> Categories { get; set; }
 }
 
-public partial class CreateProductDto : IDtoFor<CreateProduct>
+public partial class CreateProductDto : IIngressDtoFor<CreateProduct>
 {
+    public string Name { get; set; }
     public IEnumerable<int>? Categories { get; set; }
 }
 
-public partial class UpdateProductDto : IDtoFor<UpdateProduct>
+public partial class UpdateProductDto : IIngressDtoFor<UpdateProduct>
 {
     public IEnumerable<int>? Categories { get; set; }
 }

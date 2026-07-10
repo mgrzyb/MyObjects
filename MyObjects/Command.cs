@@ -2,7 +2,7 @@
 
 namespace MyObjects
 {
-    public class Command : IRequest
+    public class Command : IRequest<Unit>
     {
     }
 

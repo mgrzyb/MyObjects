@@ -6,14 +6,13 @@ using System.Text;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
-using MyObjects.Demo.Model.Identity;
 using MyObjects.Demo.Model.Identity.Commands;
 using MyObjects.Functions;
 using MyObjects.Identity;
 
 namespace MyObjects.Demo.Functions.Api;
 
-public partial class UserFunctions : HttpFunctionsBase
+public partial class UserFunctions : HttpFunctions
 {
     public UserFunctions(IDependencies dependencies) : base(dependencies)
     {
@@ -25,7 +24,7 @@ public partial class UserFunctions : HttpFunctionsBase
     {
         var createUserResult = await this.Mediator.Send(new CreateUser(body));
 
-        return createUserResult.Match<OneOf<HttpOk<string>, HttpUnauthorized>>(
+        return createUserResult.Switch<OneOf<HttpOk<string>, HttpUnauthorized>>(
             userRef =>
             {
                 var user = this.Session.Resolve(userRef).Result;
@@ -36,7 +35,7 @@ public partial class UserFunctions : HttpFunctionsBase
                     Subject = new ClaimsIdentity(new[] { new Claim(ClaimTypes.Name, user.Identity.Username) })
                 });
 
-                return HttpOk.WithValue(token);
+                return Http.Ok(token);
             },
             error =>
             {
@@ -60,7 +59,7 @@ public partial class UserFunctions : HttpFunctionsBase
             Subject = new ClaimsIdentity(new[] { new Claim(ClaimTypes.Name, user.Identity.Username) })
         });
 
-        return HttpOk.WithValue(token);
+        return Http.Ok(token);
     }
 
     [HttpGet][Route("auth-test")]
@@ -68,7 +67,7 @@ public partial class UserFunctions : HttpFunctionsBase
     {
         if (principal?.Identity?.IsAuthenticated == true)
         {
-            return HttpOk.WithValue($"You are authenticated as {principal.Identity.Name}");
+            return Http.Ok($"You are authenticated as {principal.Identity.Name}");
         }
 
         return new HttpUnauthorized();

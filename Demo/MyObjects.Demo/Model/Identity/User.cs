@@ -2,7 +2,7 @@ using MyObjects.Identity;
 
 namespace MyObjects.Demo.Model.Identity;
 
-public class User : AggregateRoot
+public class User : AggregateRoot, IHasIdentity
 {
     public virtual UserIdentity Identity { get; protected set; }
 
@@ -10,7 +10,7 @@ public class User : AggregateRoot
     {
     }
 
-    public User(MyObjects.Identity.UserIdentity identity)
+    public User(UserIdentity identity)
     {
         this.Identity = identity;
     }

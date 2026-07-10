@@ -11,14 +11,14 @@ using NHibernate.Linq;
 namespace MyObjects.Demo.Functions.Api;
 
 [Route("api")]
-public partial class FriscoProductFunctions : HttpFunctionsBase
+public partial class FriscoProductFunctions : HttpFunctions
 {
     public FriscoProductFunctions(IDependencies dependencies) : base(dependencies)
     {
     }
     
     [HttpPost][Route("frisco-products")]
-    public async Task<IActionResult> ImportFriscoProducts(IEnumerable<FriscoProductWrapperDto> body)
+    public async Task<HttpNoContent> ImportFriscoProducts(IEnumerable<FriscoProductWrapperDto> body)
     {
         var roots = await this.GetFriscoProductCategories(body);
         await this.Mediator.Send(new CreateProductCategoryHierarchies(roots));
@@ -50,7 +50,7 @@ public partial class FriscoProductFunctions : HttpFunctionsBase
             await this.Mediator.Send(new CreateProduct(p.Name.Pl, categoryReferences) { ExternalId = p.Id });
         }
         
-        return new OkResult();
+        return Http.NoContent();
     }
 
     private async Task<IEnumerable<Foo>> GetFriscoProductCategories(IEnumerable<FriscoProductWrapperDto> body)

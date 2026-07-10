@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
 using NHibernate.Cfg;
 using NHibernate.Cfg.MappingSchema;
@@ -32,6 +29,13 @@ namespace MyObjects.NHibernate
             return this;
         }
 
+        public NHibernateConfigurationBuilder AddEntitiesFromAssemblies(params Assembly[] assemblies)
+        {
+            foreach (var assembly in assemblies)
+                this.modelAssemblies.Add(assembly);
+            return this;
+        }
+        
         public NHibernateConfigurationBuilder AddEntities(IEnumerable<Type> types)
         {
             this.modelTypes.AddRange(types);
@@ -66,9 +70,21 @@ namespace MyObjects.NHibernate
 
             var modelTypes = this.modelAssemblies
                 .SelectMany(a => a.GetTypes())
-                .Where(t => typeof(Entity).IsAssignableFrom(t) && t != typeof(Entity))
-                .Concat(this.modelTypes);
-            
+                .Where(t => typeof(Entity).IsAssignableFrom(t))
+                .Where(t => !t.IsGenericType)
+                .Concat(this.modelTypes)
+                .ToHashSet();
+
+            foreach (var modelType in modelTypes.ToList())
+            {
+                // Ensure all base types are added to modelTypes
+                // This ensures that closed generic types used as base classes are mapped
+                modelType.GetBaseTypes()
+                    .Where(t => typeof(Entity).IsAssignableFrom(t))
+                    .ToList()
+                    .ForEach(t => modelTypes.Add(t));
+            }
+
             this.persistenceStrategy.ApplyTo(modelMapper);
 
             var mapping = modelMapper.CompileMappingFor(modelTypes);

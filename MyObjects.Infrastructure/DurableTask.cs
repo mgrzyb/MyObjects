@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Reflection;
 using Autofac;
 using Newtonsoft.Json;
@@ -13,6 +14,7 @@ public class DurableTask : AggregateRoot
 
     protected virtual string HandlerTypeAssemblyQualifiedName { get; set; }
 
+    [MaxLength(Int32.MaxValue)]
     protected virtual string SerializedArgs { get; set; }
 
 

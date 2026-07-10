@@ -30,11 +30,6 @@ public class Startup : FunctionsStartup
     {
         builder.UseAutofacServiceProviderFactory(ConfigureContainer);
         
-        builder.Services.AddMvcCore().AddNewtonsoftJson(options => 
-        {
-           options.SerializerSettings.Converters.Add(new NewtonsoftReferenceConverter()); 
-        });
-        
         builder.AddGraphQLFunction(apiRoute: "/graphql")
             .AddType<ProductCategoryProjectionType>()
             .AddQueryType<GraphQLQueryType>()

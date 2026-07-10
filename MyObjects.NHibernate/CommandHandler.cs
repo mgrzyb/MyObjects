@@ -2,7 +2,7 @@ using MediatR;
 
 namespace MyObjects.NHibernate;
 
-public abstract class CommandHandler<TCommand> : CommandHandlerWithAdvancedSession<global::NHibernate.ISession, TCommand> where TCommand : IRequest
+public abstract class CommandHandler<TCommand> : CommandHandlerWithAdvancedSession<global::NHibernate.ISession, TCommand> where TCommand : IRequest<Unit>
 {
     protected CommandHandler(IDependencies dependencies) : base(dependencies)
     {

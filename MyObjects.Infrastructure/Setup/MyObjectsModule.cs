@@ -1,6 +1,5 @@
 using Autofac;
 using MediatR;
-using MyObjects.Infrastructure;
 using Module = Autofac.Module;
 
 namespace MyObjects
@@ -12,10 +11,24 @@ namespace MyObjects
             builder.Register(c =>
             {
                 var componentCtx = c.Resolve<IComponentContext>();
-                return new Mediator(type => componentCtx.Resolve(type));
+                return new Mediator(new ServiceProviderAdapter(componentCtx));
             }).AsImplementedInterfaces().InstancePerLifetimeScope();
-            
+
             builder.RegisterDecorator<EventEmittingSessionDecorator, ISession>();
-            builder.RegisterGenericDecorator(typeof(EventEmittingSessionDecorator<>), typeof(ISession<>));        }
+            builder.RegisterGenericDecorator(typeof(EventEmittingSessionDecorator<>), typeof(ISession<>));
+        }
+        
+        class ServiceProviderAdapter(IComponentContext componentContext) : IServiceProvider
+        {
+            public object? GetService(Type serviceType)
+            {
+                if (componentContext.IsRegistered(serviceType))
+                {
+                    return componentContext.Resolve(serviceType);
+                }
+
+                return null;
+            }
+        }
     }
 }

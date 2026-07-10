@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using AutoMapper;
@@ -12,7 +13,7 @@ using NHibernate.Linq;
 namespace MyObjects.Demo.Functions.Api;
 
 [Route("api")]
-public partial class SalesOrderFunctions : HttpFunctionsBase
+public partial class SalesOrderFunctions : HttpFunctions
 {
     private readonly Mapper mapper;
     private readonly ProjectedQuery<SalesOrder, SalesOrderDto> salesOrderQuery;
@@ -24,25 +25,26 @@ public partial class SalesOrderFunctions : HttpFunctionsBase
     }
     
     [HttpGet][Route("sales-orders")]
-    public async Task<IActionResult> GetSalesOrders(string? number)
+    public async Task<HttpOk<IEnumerable<SalesOrderDto>>> GetSalesOrders(string? number)
     {
         var query = this.salesOrderQuery.Run();
         if (string.IsNullOrEmpty(number) == false)
             query = query.Where(o => o.Number == number);
-        
-        return new OkObjectResult(await query.ToListAsync());
+
+        IEnumerable<SalesOrderDto> salesOrders = await query.ToListAsync();
+        return Http.Ok(salesOrders);
     }
 
     [HttpGet][Route("sales-orders/{orderRef:int}")]
-    public async Task<IActionResult> GetSalesOrder(Reference<SalesOrder> orderRef)
+    public async Task<HttpOk<SalesOrderDto>> GetSalesOrder(Reference<SalesOrder> orderRef)
     {
-        return new OkObjectResult(this.mapper.Map<SalesOrderDto>(await this.Session.Resolve(orderRef)));    
+        return Http.Ok(this.mapper.Map<SalesOrderDto>(await this.Session.Resolve(orderRef)));    
     }
     
     [HttpPost][Route("sales-orders")]
-    public async Task<IActionResult> CreateSalesOrder(CreateSalesOrderDto body)
+    public async Task<HttpCreated> CreateSalesOrder(CreateSalesOrderDto body)
     {
         var orderRef = await this.Mediator.Send(this.mapper.Map<CreateSalesOrder>(body));
-        return new CreatedResult($"api/sales-order/{orderRef.Id}", null);
+        return Http.Created($"api/sales-order/{orderRef.Id}");
     }
 }

@@ -1,13 +1,13 @@
 using System;
 using System.Threading.Tasks;
 using HotChocolate.AzureFunctions;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Azure.Functions.Worker.Http;
 using MyObjects.Functions;
 
 namespace MyObjects.Demo.Functions.Api;
 
-public partial class GraphQLFunctions : HttpFunctionsBase
+public partial class GraphQLFunctions : HttpFunctions
 {
     private readonly IServiceProvider serviceProvider;
     private readonly IGraphQLRequestExecutor executor;
@@ -19,9 +19,8 @@ public partial class GraphQLFunctions : HttpFunctionsBase
     }
 
     [HttpGet][HttpPost][Route("graphql/{*rest}")]
-    public Task<IActionResult> GraphQL(HttpRequest req)
+    public Task<HttpResponseData> GraphQL(HttpRequestData req)
     {
-        req.HttpContext.RequestServices = this.serviceProvider;
         return this.executor.ExecuteAsync(req);
     }
 }

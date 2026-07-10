@@ -1,4 +1,6 @@
+using System.ComponentModel.DataAnnotations;
 using System.Reflection;
+using NHibernate;
 using NHibernate.Mapping.ByCode;
 using NHibernate.Properties;
 
@@ -6,6 +8,7 @@ namespace MyObjects.NHibernate
 {
     class ModelMappingConventions
     {
+        private static readonly BackFieldStrategy BackFieldNamingStrategy = new BackFieldStrategy();
         private readonly Dictionary<Type, Type> userTypes = new Dictionary<Type, Type>();
         
         public void AddUserType<T>() where T : UserType<T>
@@ -15,6 +18,20 @@ namespace MyObjects.NHibernate
 
         public void ApplyTo(ConventionModelMapper modelMapper)
         {
+            modelMapper.IsTablePerClassHierarchy((type, declared) =>
+            {
+                var t = type;
+                while (t != null && t != typeof(Entity))
+                {
+                    if (t.BaseType == typeof(Entity) || t.BaseType == typeof(AggregateRoot))
+                        // "...Base" classes (e.g. WorkflowNodeBase<T>) are transparent mapped-superclasses,
+                        // not hierarchy roots: each concrete subclass maps to its own table.
+                        return t.IsAbstract && !IsTransparentBaseClass(t);
+                    t = t.BaseType;
+                }
+                return false;
+            });
+            
             modelMapper.BeforeMapClass += (inspector, type, customizer) =>
             {
                 customizer.Table($"`{type.Name}`");
@@ -26,10 +43,27 @@ namespace MyObjects.NHibernate
                 });
 
                 customizer.Version(type.GetProperty(nameof(Entity.Version)), mapper => { });
+                if (inspector.IsTablePerClassHierarchy(type))
+                {
+                    customizer.Discriminator(mapper => mapper.Column("Type"));
+                }
             };
 
+            modelMapper.BeforeMapJoinedSubclass += (inspector, type, customizer) =>
+            {
+                customizer.Key(mapper => mapper.Column(columnMapper => columnMapper.Name($"{type.BaseType.Name}Id")));
+                customizer.Key(mapper => mapper.ForeignKey($"FK_{type.Name.ToUpper()}_{type.BaseType.Name.ToUpper()}"));
+            };
+            
+            modelMapper.BeforeMapSubclass += (inspector, type, customizer) =>
+            {
+                customizer.DiscriminatorValue(type.Name);
+            };
+            
             modelMapper.BeforeMapManyToOne += (inspector, member, customizer) =>
             {
+                CustomizeAccess(member, customizer);
+
                 customizer.Column(mapper => mapper.Name(member.ToColumnName() + "Id"));
                 customizer.ForeignKey(
                     $"FK_{member.GetContainerEntity(inspector).Name.ToUpper()}_{member.LocalMember.Name.ToUpper()}");
@@ -60,10 +94,17 @@ namespace MyObjects.NHibernate
                     $"FK_{member.GetContainerEntity(inspector).Name.ToUpper()}_{member.LocalMember.Name.ToUpper()}_{member.ToColumnName().TrimEnd('s') + "Id"}");
             };
 
+            modelMapper.BeforeMapComponent += (inspector, member, customizer) =>
+            {
+                CustomizeAccess(member, customizer);
+            };
+            
             modelMapper.BeforeMapProperty += (inspector, member, customizer) =>
             {
-                if (member.LocalMember is PropertyInfo {CanWrite: false} p && PropertyToField.GetBackFieldInfo(p) != null) customizer.Access(typeof(BackFieldAccessor));
+                CustomizeAccess(member, customizer);
 
+                customizer.Column(member.ToColumnName());
+                
                 var memberType = member.LocalMember.GetPropertyOrFieldType();
                 var uniqueAttribute = member.LocalMember.GetCustomAttribute<UniqueAttribute>();
                 if (uniqueAttribute != null)
@@ -94,13 +135,23 @@ namespace MyObjects.NHibernate
                 {
                     customizer.Length(int.MaxValue);
                 }
+                else if (memberType == typeof(string))
+                {
+                    var maxLengthAttribute = member.LocalMember.GetCustomAttribute<MaxLengthAttribute>();
+                    if (maxLengthAttribute != null)
+                    {
+                        if (maxLengthAttribute.Length > 4000)
+                        {
+                            customizer.Type(NHibernateUtil.StringClob);
+                        }
+                        else
+                        {
+                            customizer.Length(maxLengthAttribute.Length);
+                        }
+                    }
+                }
             };
-
-            modelMapper.BeforeMapJoinedSubclass += (inspector, type, customizer) =>
-            {
-                customizer.Key(mapper => mapper.Column(columnMapper => columnMapper.Name($"{type.BaseType.Name}Id")));
-                customizer.Key(mapper => mapper.ForeignKey($"FK_{type.Name.ToUpper()}_{type.BaseType.Name.ToUpper()}"));
-            };
+            
 
             modelMapper.BeforeMapBag += OnBeforeMapCollection;
             modelMapper.BeforeMapList += OnBeforeMapCollection;
@@ -114,9 +165,17 @@ namespace MyObjects.NHibernate
 
             modelMapper.BeforeMapElement += (inspector, member, customizer) => { customizer.Column("Value"); };
 
-            modelMapper.IsEntity((type, b) => typeof(Entity).IsAssignableFrom(type) && type != typeof(AggregateRoot));
+            modelMapper.IsEntity((type, b) =>
+                typeof(Entity).IsAssignableFrom(type) &&
+                type != typeof(Entity) &&
+                type != typeof(AggregateRoot) &&
+                !IsTransparentBaseClass(type));
+
             modelMapper.IsRootEntity((type, b) =>
-                type.BaseType == typeof(Entity) || type.BaseType == typeof(AggregateRoot));
+                type.BaseType == typeof(Entity) ||
+                type.BaseType == typeof(AggregateRoot) ||
+                IsTransparentBaseClass(type.BaseType));
+            
             modelMapper.IsVersion((property, b) => property.Name == nameof(Entity.Version));
             modelMapper.IsProperty((info, declared) => declared || this.userTypes.ContainsKey(info.GetPropertyOrFieldType()));
             modelMapper.IsPersistentProperty((info, declared) => declared || (info is PropertyInfo p && p.GetCustomAttribute<TransientAttribute>() == null));
@@ -153,6 +212,28 @@ namespace MyObjects.NHibernate
                                     propertyType.GetGenericTypeDefinition() == typeof(IList<>);
                 return isGenericList;
             });
+        }
+
+        // A "...Base" class (e.g. WorkflowNodeBase<T>) is a transparent mapped-superclass: it is not
+        // mapped as its own entity/table, and its persistent members are flattened into each concrete
+        // subclass. Used by the IsEntity / IsRootEntity / IsTablePerClassHierarchy conventions.
+        private static bool IsTransparentBaseClass(Type? type)
+            => type != null && type.Name.Split('`')[0].EndsWith("Base");
+
+        private static void CustomizeAccess(PropertyPath member, IEntityPropertyMapper customizer)
+        {
+            if (member.LocalMember is PropertyInfo { CanWrite: false } p)
+            {
+                var backField = member.LocalMember.DeclaringType.GetField(BackFieldNamingStrategy.GetFieldName(p.Name), BindingFlags.Instance | BindingFlags.NonPublic);
+                if (backField != null)
+                {
+                    customizer.Access(Accessor.Backfield);
+                }
+                else if (PropertyToField.GetBackFieldInfo(p) != null)
+                {
+                    customizer.Access(Accessor.Field);
+                }
+            }
         }
 
         private static void OnBeforeMapCollection(IModelInspector inspector, PropertyPath member,
@@ -198,21 +279,23 @@ namespace MyObjects.NHibernate
                 {
                     var parentRef = elementType
                         .GetProperties()
-                        .Single(p => p.PropertyType == member.GetContainerEntity(inspector));
+                        .SingleOrDefault(p => p.PropertyType == member.GetContainerEntity(inspector));
 
-                    customizer.Key(o => o.Column($"{parentRef.Name}Id"));
-                    customizer.Inverse(true);
+                    if (parentRef == null)
+                    {
+                        customizer.Key(o => o.Column($"{member.GetContainerEntity(inspector).Name}Id"));
+                        customizer.Inverse(false);
+                    }
+                    else
+                    {
+
+                        customizer.Key(o => o.Column($"{parentRef.Name}Id"));
+                        customizer.Inverse(true);
+                    }
                 }
 
                 customizer.Cascade(Cascade.All | Cascade.DeleteOrphans);
             }
-        }
-    }
-
-    internal class BackFieldAccessor : FieldAccessor
-    {
-        public BackFieldAccessor() : base(new BackFieldStrategy())
-        {
         }
     }
 }

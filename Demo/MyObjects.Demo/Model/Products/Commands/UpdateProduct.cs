@@ -5,9 +5,13 @@ using System.Threading.Tasks;
 
 namespace MyObjects.Demo.Model.Products.Commands;
 
-public partial class UpdateProduct : Command<VersionedReference<Product>>, IPartialDtoFor<Product>
+public partial class UpdateProduct : Command<VersionedReference<Product>>
 {
-    public readonly VersionedReference<Product> ProductRef;
+    public VersionedReference<Product> ProductRef { get; }
+    public string? Name { get; }
+    public string? Description { get; }
+    public int? ExternalId { get; }
+    
     public IEnumerable<Reference<ProductCategory>>? Categories { get; set; }
 
     public UpdateProduct(VersionedReference<Product> productRef)

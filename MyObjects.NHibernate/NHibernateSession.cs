@@ -31,6 +31,9 @@ namespace MyObjects.NHibernate
 
         public async Task<T> Resolve<T>(Reference<T> entityRef) where T : IEntity
         {
+            if (entityRef == Reference<T>.Invalid)
+                throw new InvalidReferenceException(entityRef);
+                
             var entity = await this.session.GetAsync<T>(entityRef.Id);
             if (entity == null)
                 throw new InvalidReferenceException(entityRef);
@@ -47,15 +50,29 @@ namespace MyObjects.NHibernate
 
         public async Task<IReadOnlyList<T>> ResolveMany<T>(IEnumerable<Reference<T>> entityRefs) where T : IEntity
         {
+            var result = await this.TryResolveMany(entityRefs);
+
+            if (result.Count != entityRefs.Count())
+                throw new InvalidReferenceException(entityRefs.First(r => result.Any(x => x.Id == r.Id) == false));
+            
+            return result;
+        }
+        
+        public async Task<IReadOnlyList<T>> TryResolveMany<T>(IEnumerable<Reference<T>> entityRefs) where T : IEntity
+        {
+
             var ids = entityRefs.Select(r => r.Id).ToArray();
             var result = await this.session.Query<T>()
                 .Where(e => ids.Contains(e.Id))
                 .ToListAsync();
             
-            if (result.Count != entityRefs.Count())
-                throw new InvalidReferenceException(entityRefs.First(r => result.Any(x => x.Id == r.Id) == false));
-            
-            return result;
+            // Make sure returned entities follow the order of references passed in as an argument
+            return ids
+                .Select((id, index) => (id, index))    
+                .Join(result, idIndex => idIndex.id, entity => entity.Id, (idIndex, entity) => (idIndex.index, entity))
+                .OrderBy(indexEntity => indexEntity.index)
+                .Select(indexEntity => indexEntity.entity)
+                .ToList();
         }
 
         public async Task<T?> TryResolve<T>(Reference<T> entityRef) where T : IEntity
@@ -71,7 +88,7 @@ namespace MyObjects.NHibernate
             return entity;
         }
 
-        public IQueryable<T> Query<T>()
+        public IQueryable<T> Query<T>() where T : IEntity
         {
             return this.session.Query<T>();
         }

@@ -23,7 +23,7 @@ namespace MyObjects.Testing.NHibernate
             if (obj == null)
                 return null;
 
-            return new DateTimeOffset(DateTime.SpecifyKind((DateTime)obj, DateTimeKind.Local).ToUniversalTime(), TimeSpan.Zero);
+            return new DateTimeOffset((DateTime)obj);
         }
 
         public void NullSafeSet(DbCommand cmd, object value, int index, ISessionImplementor session)

@@ -11,7 +11,7 @@ using NHibernate.Linq;
 namespace MyObjects.Demo.Functions.Api;
 
 [Route("api")][OpenApi("Product")]
-public partial class ProductFunctions : HttpFunctionsBase
+public partial class ProductFunctions : HttpFunctions
 {
     private readonly Mapper mapper;
     private readonly ProjectedQuery<Product, ProductProjectionDto> productQuery;
@@ -48,7 +48,7 @@ public partial class ProductFunctions : HttpFunctionsBase
     [HttpGet][Route("products/{id}")]
     public async Task<HttpOk<ProductDto>> GetProduct(Reference<Product> id)
     {
-        return HttpOk.WithValue(this.mapper.Map<ProductDto>(await this.Session.Resolve(id)));
+        return Http.Ok(this.mapper.Map<ProductDto>(await this.Session.Resolve(id)));
     }
 
     [HttpPut][Route("products/{id},{version}")]
@@ -56,7 +56,7 @@ public partial class ProductFunctions : HttpFunctionsBase
     {
         var command = this.mapper.Map(body, new UpdateProduct(id.WithVersion(version)));
         await this.Mediator.Send(command);
-        return HttpOk.WithValue(this.mapper.Map<ProductDto>(await this.Session.Resolve(id)));
+        return Http.Ok(this.mapper.Map<ProductDto>(await this.Session.Resolve(id)));
     }
     
     [HttpPatch][Route("products/{id}")]
@@ -69,6 +69,6 @@ public partial class ProductFunctions : HttpFunctionsBase
         
         this.Session.Clear();
         
-        return HttpOk.WithValue(this.mapper.Map<ProductDto>(await this.Session.Resolve(id)));
+        return Http.Ok(this.mapper.Map<ProductDto>(await this.Session.Resolve(id)));
     }
 }

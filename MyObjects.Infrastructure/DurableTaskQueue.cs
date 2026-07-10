@@ -1,4 +1,5 @@
 using Autofac;
+using MediatR;
 
 namespace MyObjects.Infrastructure;
 
@@ -28,7 +29,7 @@ internal class DurableTaskQueueFactory : IDurableTaskQueueFactory
     }
 }
 
-public class RunDurableTask : Command
+public class RunDurableTask : Command, IRequest<Unit>
 {
     public readonly Reference<DurableTask> TaskRef;
     public readonly Func<IComponentContext, Task> Run;

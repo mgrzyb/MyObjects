@@ -1,25 +1,18 @@
-using Microsoft.AspNetCore.Mvc;
-
 namespace MyObjects.Functions;
 
-class ConvertInvalidReferenceToNotFoundDecorator<TContext> : IFunctionPipeline<TContext, IActionResult>
+class ConvertInvalidReferenceToNotFoundDecorator<TContext>(
+    IFunctionPipeline<TContext, IHttpFunctionResult> innerPipeline)
+    : IFunctionPipeline<TContext, IHttpFunctionResult>
 {
-    private readonly IFunctionPipeline<TContext, IActionResult> innerPipeline;
-
-    public ConvertInvalidReferenceToNotFoundDecorator(IFunctionPipeline<TContext, IActionResult> innerPipeline)
-    {
-        this.innerPipeline = innerPipeline;
-    }
-
-    public async Task<IActionResult> Run(TContext context, Func<Task<IActionResult>> action)
+    public async Task<IHttpFunctionResult> Run(TContext context, Func<Task<IHttpFunctionResult>> action)
     {
         try
         {
-            return await this.innerPipeline.Run(context, action);
+            return await innerPipeline.Run(context, action);
         }
         catch (InvalidReferenceException e)
         {
-            return new NotFoundResult();
+            return Http.NotFound();
         }
     }
 }

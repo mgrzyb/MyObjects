@@ -56,19 +56,19 @@ public class ContainerBasedTestFixture
         return this;
     }
 
-    protected Task RunInLifetimeScope(Func<ILifetimeScope, Task> given)
+    protected async Task RunInLifetimeScope(Func<ILifetimeScope, Task> given)
     {
         using (var scope = this.container.Value.BeginLifetimeScope(ConfigureActionScope))
         {
-            return given(scope);
+            await given(scope);
         }
     }
 
-    protected Task<K> RunInLifetimeScope<K>(Func<ILifetimeScope, Task<K>> given)
+    protected async Task<K> RunInLifetimeScope<K>(Func<ILifetimeScope, Task<K>> given)
     {
         using (var scope = this.container.Value.BeginLifetimeScope(ConfigureActionScope))
         {
-            return given(scope);
+            return await given(scope);
         }
     }
     

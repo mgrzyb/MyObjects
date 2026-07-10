@@ -9,9 +9,13 @@ namespace MyObjects
         Task<T> Resolve<T>(Reference<T> entityRef) where T : IEntity;
         Task<T> Resolve<T>(VersionedReference<T> entityRef) where T : IEntity;
         Task<IReadOnlyList<T>> ResolveMany<T>(IEnumerable<Reference<T>> entityRefs) where T : IEntity;
+
         Task<T?> TryResolve<T>(Reference<T> entityRef) where T : IEntity;
         Task<T?> TryResolve<T>(VersionedReference<T> entityRef) where T : IEntity;
-        IQueryable<T> Query<T>();
+        Task<IReadOnlyList<T>> TryResolveMany<T>(IEnumerable<Reference<T>> entityRefs) where T : IEntity;
+        
+        IQueryable<T> Query<T>() where T : IEntity;
+        
         void Clear();
     }
 

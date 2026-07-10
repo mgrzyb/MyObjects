@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Diagnostics;
 using System.Linq.Expressions;
 using MyObjects;
 
@@ -39,7 +40,10 @@ namespace MyObjects
 
         public ReferenceBase(TEntity entity)
         {
-            this.Entity = entity;
+            if (global::MyObjects.Entity.IsIdValid(entity.Id))
+                this.id = entity.Id;
+            else
+                this.Entity = entity;
         }
         
         public override int GetHashCode()
@@ -61,6 +65,39 @@ namespace MyObjects
 
     public class Reference<TEntity> : ReferenceBase<TEntity>, IEquatable<Reference<TEntity>> where TEntity : IEntity
     {
+        public static readonly Reference<TEntity> Invalid = new Reference<TEntity>(-1);
+
+        public static Reference<TEntity> Parse(string? s)
+        {
+            if (string.IsNullOrEmpty(s))
+                return Reference<TEntity>.Invalid;
+
+            var parts = s.Split(':');
+            if (parts.Length != 2)
+            {
+                Debug.WriteLine("Invalid reference segment format. Expected: <type>:<id>. Encountered: " + s + "");
+                return Reference<TEntity>.Invalid;
+            }
+
+            if (parts[0] != typeof(TEntity).Name)
+            {
+                Debug.WriteLine("Invalid reference segment type. Expected: " + typeof(TEntity).Name +
+                                ". Encountered: " + parts[0] + "");
+                return Reference<TEntity>.Invalid;
+            }
+
+            try
+            {
+                var id = int.Parse(parts[1]);
+                return new Reference<TEntity>(id);
+            }
+            catch (FormatException e)
+            {
+                Debug.WriteLine("Invalid reference segment Id format. Expected: <type>:<id>. Encountered: " + s + "", e);
+                return Reference<TEntity>.Invalid;
+            }            
+        }
+
         // To make ToReference() working
         protected Reference()
         {
@@ -86,7 +123,7 @@ namespace MyObjects
         
         public override string ToString()
         {
-            return $"[{EntityType.Name}:{this.Id}]";
+            return $"{EntityType.Name}:{this.Id}";
         }
         
         public static Expression<Func<TEntity, Reference<TEntity>>> FromEntity = (entity) =>

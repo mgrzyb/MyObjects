@@ -11,6 +11,11 @@ namespace MyObjects
     
     public abstract class Entity : IEntity
     {
+        public static bool IsIdValid(int id)
+        {
+            return id > 0;
+        }
+        
         private readonly int id = -1;
         public virtual int Id => this.id;
 

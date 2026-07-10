@@ -12,7 +12,7 @@ using NHibernate.Linq;
 namespace MyObjects.Demo.Functions.Api;
 
 [Route("api")]
-public partial class ProductCategoryFunctions : HttpFunctionsBase
+public partial class ProductCategoryFunctions : HttpFunctions
 {
     private readonly Mapper mapper;
     private readonly ProjectedQuery<ProductCategory, ProductCategoryDto> categoriesQuery;
@@ -24,10 +24,10 @@ public partial class ProductCategoryFunctions : HttpFunctionsBase
     }
     
     [HttpGet][Route("product-categories")]
-    public async Task<IActionResult> GetProductCategories()
+    public async Task<HttpOk<IEnumerable<ProductCategoryDto>>> GetProductCategories()
     {
         var c = await this.Session.Query<ProductCategory>().Where(c => c.Parent == null).ToListAsync();
-        return new OkObjectResult(mapper.Map<IEnumerable<ProductCategoryDto>>(c));
+        return Http.Ok(mapper.Map<IEnumerable<ProductCategoryDto>>(c));
     }
     
 }

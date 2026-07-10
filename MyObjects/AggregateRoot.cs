@@ -39,7 +39,7 @@ namespace MyObjects
             }
         }
 
-        public async virtual Task Update(Func<Task> update)
+        public virtual async Task Update(Func<Task> update)
         {
             await update();
             

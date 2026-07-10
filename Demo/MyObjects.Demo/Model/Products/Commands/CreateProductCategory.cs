@@ -4,9 +4,10 @@ using System.Threading.Tasks;
 
 namespace MyObjects.Demo.Model.Products.Commands;
 
-public partial class CreateProductCategory : Command<Reference<ProductCategory>>, IPartialDtoFor<ProductCategory>
+public partial class CreateProductCategory : Command<Reference<ProductCategory>>
 {
     public string Name { get; }
+    public int ExternalId { get; }
     public Reference<ProductCategory>? ParentRef { get; }
 
     public CreateProductCategory(string name)

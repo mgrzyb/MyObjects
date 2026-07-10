@@ -30,10 +30,8 @@ public class CreateUser : Command<OneOf<Reference<User>, CreateUserError>>
             var usernameAlreadyTaken = await this.Session.Query<User>().AnyAsync(u => u.Identity.NormalizedUsername == UserIdentity.NormalizeUsername(command.Credentials.Username));
             if (usernameAlreadyTaken)
                 return CreateUserError.UsernameAlreadyTaken;
-
+            
             var identity = new UserIdentity(command.Credentials);
-            await this.Session.Save(identity);
-
             return await this.Session.Save(new User(identity));
         }
     }

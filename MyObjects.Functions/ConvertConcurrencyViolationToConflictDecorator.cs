@@ -1,25 +1,19 @@
-using Microsoft.AspNetCore.Mvc;
 
 namespace MyObjects.Functions;
 
-class ConvertConcurrencyViolationToConflictDecorator<TContext> : IFunctionPipeline<TContext, IActionResult>
+class ConvertConcurrencyViolationToConflictDecorator<TContext>(
+    IFunctionPipeline<TContext, IHttpFunctionResult> innerPipeline)
+    : IFunctionPipeline<TContext, IHttpFunctionResult>
 {
-    private readonly IFunctionPipeline<TContext, IActionResult> innerPipeline;
-
-    public ConvertConcurrencyViolationToConflictDecorator(IFunctionPipeline<TContext, IActionResult> innerPipeline)
-    {
-        this.innerPipeline = innerPipeline;
-    }
-
-    public async Task<IActionResult> Run(TContext context, Func<Task<IActionResult>> action)
+    public async Task<IHttpFunctionResult> Run(TContext context, Func<Task<IHttpFunctionResult>> action)
     {
         try
         {
-            return await this.innerPipeline.Run(context, action);
+            return await innerPipeline.Run(context, action);
         }
         catch (ConcurrencyViolationException e)
         {
-            return new ConflictResult();
+            return Http.Conflict();
         }
     }
 }

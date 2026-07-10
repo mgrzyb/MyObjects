@@ -6,7 +6,7 @@ using MyObjects.Demo.Model.Products.Commands;
 
 namespace MyObjects.Demo.Functions.Model;
 
-public partial class ProductCategoryProjectionDto : IDtoFor<ProductCategory>
+public partial class ProductCategoryProjectionDto : IEgressDtoFor<ProductCategory>
 {
     public int Id { get; set; }
     public int ParentId { get; set; }
@@ -20,9 +20,8 @@ public partial class ProductCategoryDto : IDtoFor<ProductCategory>
     public IEnumerable<int> Children { get; set; }
 }
 
-public partial class CreateProductCategoryDto : IPartialDtoFor<ProductCategory>
+public partial class CreateProductCategoryDto : IEgressDtoFor<ProductCategory>
 {
-    public string Name { get; set; }
 }
 
 public class ProductCategoryProfile : Profile

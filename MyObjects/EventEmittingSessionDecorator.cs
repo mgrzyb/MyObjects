@@ -1,6 +1,7 @@
 using System.Threading.Tasks;
+using MyObjects.Infrastructure;
 
-namespace MyObjects.Infrastructure;
+namespace MyObjects;
 
 public partial class EventEmittingSessionDecorator : ISession
 {

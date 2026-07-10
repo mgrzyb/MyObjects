@@ -30,7 +30,8 @@ public abstract class DomainModelTestFixture<TAdvancedSession> : ContainerBasedT
     {
         this.SetupMyObjectsRegistration(builder.AddMyObjects(this.assemblies))
             .AddCommandHandlers(c => c
-                .EmitDomainEvents())
+                .EmitDomainEvents()
+                .RunInTransaction())
             .AddDomainEventHandlers();
 
         this.domainEvents = new List<IDomainEvent>();

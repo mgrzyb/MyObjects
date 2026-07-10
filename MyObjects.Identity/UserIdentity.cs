@@ -1,20 +1,31 @@
-﻿using MyObjects.Identity.Events;
+﻿using System.Linq.Expressions;
+using Microsoft.AspNetCore.Identity;
 using MyObjects.NHibernate;
-using System.Net;
 
 namespace MyObjects.Identity
 {
-    interface IUserIdentity 
-    { 
-        void OnCredentialsVerified(AuthenticationMethod method);
-        void OnCredentialsVerificationFailed(AuthenticationMethod method, string reason);
+    public interface IHasIdentity
+    {
+        UserIdentity Identity { get; }
     }
 
-    public class UserIdentity : AggregateRoot, IUserIdentity
+    public class UserIdentity
     {
+        private static readonly ILookupNormalizer usernameNormalizer = new UpperInvariantLookupNormalizer();
         public static string NormalizeUsername(string username)
         {
-            return username.ToLowerInvariant();
+            return usernameNormalizer.NormalizeName(username.Trim());
+        }
+
+        public static Expression<Func<T, bool>> MatchPrincipalByUsername<T>(string username) where T : IHasIdentity
+        {
+            var normalized = NormalizeUsername(username);
+            return u => u.Identity.NormalizedUsername == normalized;
+        }
+
+        public static Expression<Func<T, bool>> MatchPrincipalByPasswordResetToken<T>(string token) where T : IHasIdentity
+        {
+            return u => u.Identity.AuthenticationMethods.OfType<PasswordAuthenticationMethod>().Any(m => m.PasswordResetToken == token);
         }
 
         [Unique]
@@ -24,8 +35,8 @@ namespace MyObjects.Identity
         public virtual string NormalizedUsername { get; protected set; }
 
 
-        private readonly IList<AuthenticationMethod> _authenticationMethods = new List<AuthenticationMethod>();
-        public virtual IEnumerable<AuthenticationMethod> AuthenticationMethods => _authenticationMethods;
+        private readonly ICollection<AuthenticationMethod> authenticationMethods = new List<AuthenticationMethod>();
+        public virtual IEnumerable<AuthenticationMethod> AuthenticationMethods => this.authenticationMethods;
 
         protected UserIdentity()
         {
@@ -40,7 +51,7 @@ namespace MyObjects.Identity
             this.Username = username;
             this.NormalizedUsername = NormalizeUsername(username);
 
-            this.AddPasswordLogin(passwordHash);
+            this.AddPasswordAuthenticationMethod(passwordHash);
         }
 
         public virtual async Task<bool> VerifyCredentials<TCreds>(TCreds creds)
@@ -51,31 +62,54 @@ namespace MyObjects.Identity
 
             if (await method.VerifyCredentials(creds))
             {
-                this.Publish(new UserIdentityVerified(this, method.GetType().Name));
+                // this.Publish(new UserIdentityVerified(this, method.GetType().Name));
                 return true;
             }
             else
             {
-                this.Publish(new UserIdentityVerificationFailed(this, method.GetType().Name, "Invalid credentials"));
+                // this.Publish(new UserIdentityVerificationFailed(this, method.GetType().Name, "Invalid credentials"));
                 return false;
             }
         }
 
-        public virtual PasswordAuthenticationMethod AddPasswordLogin(string password)
+        public virtual PasswordAuthenticationMethod AddPasswordAuthenticationMethod(string password)
         {
-            var login = new PasswordAuthenticationMethod(this, password);
-            this._authenticationMethods.Add(login);
+            var login = new PasswordAuthenticationMethod(password);
+            this.authenticationMethods.Add(login);
             return login;
         }
 
-        void IUserIdentity.OnCredentialsVerified(AuthenticationMethod method)
+        public virtual void ChangePassword(string newPassword)
         {
-            this.Publish(new UserIdentityVerified(this, method.GetType().Name));
+            var passwordMethod = this.authenticationMethods.OfType<PasswordAuthenticationMethod>().FirstOrDefault();
+            if (passwordMethod == null)
+            {
+                throw new InvalidOperationException("No password authentication method found.");
+            }
+
+            passwordMethod.ChangePassword(newPassword);
         }
 
-        void IUserIdentity.OnCredentialsVerificationFailed(AuthenticationMethod method, string reason)
+        public virtual string CreatePasswordResetToken()
         {
-            this.Publish(new UserIdentityVerificationFailed(this, method.GetType().Name, reason));
+            var passwordMethod = this.authenticationMethods.OfType<PasswordAuthenticationMethod>().FirstOrDefault();
+            if (passwordMethod == null)
+            {
+                throw new InvalidOperationException("No password authentication method found.");
+            }
+
+            return passwordMethod.CreatePasswordResetToken();
+        }
+
+        public virtual bool ConsumePasswordResetToken(string token)
+        {
+            var passwordMethod = this.authenticationMethods.OfType<PasswordAuthenticationMethod>().FirstOrDefault();
+            if (passwordMethod == null)
+            {
+                throw new InvalidOperationException("No password authentication method found.");
+            }
+
+            return passwordMethod.ConsumePasswordResetToken(token);
         }
     }
 
@@ -86,16 +120,9 @@ namespace MyObjects.Identity
 
     public abstract class AuthenticationMethod : Entity
     {
-        public virtual UserIdentity Identity { get; protected set; }
-
         protected AuthenticationMethod()
         {
         }
-
-        protected AuthenticationMethod(UserIdentity identity)
-        {
-            this.Identity = identity;
-        }            
     }
 
 }

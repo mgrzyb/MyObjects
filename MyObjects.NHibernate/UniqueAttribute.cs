@@ -1,8 +1,6 @@
-﻿using System;
-
-namespace MyObjects
+﻿namespace MyObjects.NHibernate
 {
-    [AttributeUsage(AttributeTargets.Property)]
+    [AttributeUsage(AttributeTargets.Property | AttributeTargets.Field)]
     public class UniqueAttribute : Attribute
     {
         public UniqueAttribute()

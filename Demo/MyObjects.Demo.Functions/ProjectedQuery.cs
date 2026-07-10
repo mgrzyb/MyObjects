@@ -4,7 +4,7 @@ using AutoMapper.QueryableExtensions;
 
 namespace MyObjects.Demo.Functions;
 
-public class ProjectedQuery<T, TDto>
+public class ProjectedQuery<T, TDto> where T : IEntity
 {
     private readonly Mapper mapper;
     private readonly IReadonlySession session;

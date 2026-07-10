@@ -10,10 +10,6 @@ namespace MyObjects
         Task<TResult> Handle(TCommand command, CancellationToken cancellationToken);
     }
 
-    public interface ICommandHandler<in TCommand> : ICommandHandler<TCommand, Unit> where TCommand : IRequest<Unit>
-    {
-    }
-
     public abstract class CommandHandlerBase
     {
         protected CommandHandlerBase(IDependencies dependencies)
@@ -29,7 +25,7 @@ namespace MyObjects
         }
     }
 
-    public abstract class CommandHandler<TCommand> : CommandHandlerBase, ICommandHandler<TCommand>
+    public abstract class CommandHandler<TCommand> : CommandHandlerBase, ICommandHandler<TCommand, Unit>
         where TCommand : IRequest<Unit>
     {
         protected CommandHandler(IDependencies dependencies) : base(dependencies)
@@ -88,8 +84,8 @@ namespace MyObjects
     }
 
     public abstract class CommandHandlerWithAdvancedSession<TAdvancedSession, TCommand> : CommandHandlerWithAdvancedSession<TAdvancedSession>,
-        ICommandHandler<TCommand>
-        where TCommand : IRequest
+        ICommandHandler<TCommand, Unit>
+        where TCommand : IRequest<Unit>
     {
         protected CommandHandlerWithAdvancedSession(IDependencies dependencies) : base(dependencies)
         {

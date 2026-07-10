@@ -1,6 +1,6 @@
 ﻿namespace MyObjects.Functions;
 
-public interface IFunctionArgumentResolver<TContext>
+public interface IFunctionArgumentResolver<in TContext>
 {
-    Task<TValue> TryResolve<TValue>(string name, TContext context);
+    Task<TValue?> TryResolve<TValue>(string name, TContext context);
 }

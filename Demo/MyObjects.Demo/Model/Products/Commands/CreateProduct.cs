@@ -5,9 +5,11 @@ using System.Threading.Tasks;
 
 namespace MyObjects.Demo.Model.Products.Commands;
 
-public partial class CreateProduct : Command<Reference<Product>>, IPartialDtoFor<Product>
+public partial class CreateProduct : Command<Reference<Product>>
 {
-    public string Name { get; }
+    public string Name { get; set; }
+    public string Description { get; }
+    public int ExternalId { get; init; }
     public IEnumerable<Reference<ProductCategory>> Categories { get; }
 
     public CreateProduct(string name) : this(name, Enumerable.Empty<Reference<ProductCategory>>())

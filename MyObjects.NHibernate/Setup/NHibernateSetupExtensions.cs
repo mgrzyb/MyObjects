@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Autofac;
 using MyObjects.Infrastructure;
 using NHibernate;
@@ -29,7 +30,14 @@ public static class NHibernateSetupExtensions
                 return configurationBuilder.Build().BuildSessionFactory();
             })
             .SingleInstance();
-        builder.Register(c => c.Resolve<ISessionFactory>().OpenSession())
+        builder.Register(c =>
+            {
+                var interceptors = c.Resolve<IEnumerable<IInterceptor>>().ToArray();
+                if (interceptors.Length > 0)
+                    return c.Resolve<ISessionFactory>().OpenSession(new CompositeInterceptor(interceptors));
+                else
+                    return c.Resolve<ISessionFactory>().OpenSession();
+            })
             .InstancePerLifetimeScope();
         builder.Register(c => new NHibernateSession(c.Resolve<global::NHibernate.ISession>()))
             .AsImplementedInterfaces()

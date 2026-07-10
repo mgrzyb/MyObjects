@@ -22,19 +22,25 @@ namespace MyObjects.Tests
                 var p = session.Advanced.Load<A>(aRef.Id);
                 var a = (A) session.Advanced.GetSessionImplementation().PersistenceContext.Unproxy(await session.Resolve(aRef));
                 
-                Assert.IsTrue(p.IsProxy());
-                Assert.IsFalse(a.IsProxy());
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(p.IsProxy());
+                    Assert.That(!a.IsProxy());
 
-                Assert.IsTrue(a.Equals(p));
-                Assert.IsTrue(a == p);
-                Assert.IsTrue(p.Equals(a));
-                Assert.IsTrue(p == a);
-                
+                    Assert.That(a.Equals(p));
+                    Assert.That(a, Is.EqualTo(p));
+                    Assert.That(p.Equals(a));
+                    Assert.That(p, Is.EqualTo(a));
+                }
+
                 var b = new A();
-                Assert.IsFalse(a.Equals(b));
-                Assert.IsFalse(a == b);
-                Assert.IsFalse(b.Equals(a));
-                Assert.IsFalse(b == a);
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(!a.Equals(b));
+                    Assert.That(a, Is.Not.EqualTo(b));
+                    Assert.That(!b.Equals(a));
+                    Assert.That(b, Is.Not.EqualTo(a));
+                }
             });
         }
 

@@ -26,7 +26,7 @@ internal class HttpFunctionModel
 internal class HttpFunctionReturnValue
 {
     public int Code;
-    public ITypeSymbol Type;
+    public ITypeSymbol? Type;
 }
 
 internal class HttpFunctionParameter
@@ -44,7 +44,7 @@ internal enum FunctionParameterBindingKind
     Url,
     Body,
     Query,
-    PassThrough,
+    RequestPassThrough,
     Resolved
 }
 
@@ -53,9 +53,12 @@ public class HttpFunctionClassSourceGenerator : ISourceGenerator
 {
     public void Initialize(GeneratorInitializationContext context)
     {
-        /*if (!Debugger.IsAttached)
-            Debugger.Launch();*/
-        context.RegisterForSyntaxNotifications(() => new PartialFunctionClassReceiver());
+        /*
+        if (!Debugger.IsAttached)
+            Debugger.Launch();
+            */
+        
+       context.RegisterForSyntaxNotifications(() => new PartialFunctionClassReceiver());
     }
 
     public void Execute(GeneratorExecutionContext context)
@@ -144,7 +147,7 @@ public class HttpFunctionClassSourceGenerator : ISourceGenerator
                         BindingKind = GetParameterBindingKind(p, route),
                         Type = GetParameterType(p),
                         TargetType = p.Type,
-                        Required = p.Type.Name != "Nullable",
+                        Required = p.Type.Name != "Nullable" && p.Type.NullableAnnotation != NullableAnnotation.Annotated,
                         Description = parameterSummary.TryGetValue(p.Name, out var description) ? description : ""
                     }),
                     ReturnValues = rv,
@@ -158,7 +161,7 @@ public class HttpFunctionClassSourceGenerator : ISourceGenerator
                         case "Task":
                             return UnwrapReturnType((INamedTypeSymbol) returnType.TypeArguments[0]);
                         case "OneOf":
-                            return returnType.TypeArguments;
+                            return returnType.TypeArguments.OfType<INamedTypeSymbol>().SelectMany(UnwrapReturnType);
                         default:
                             return new[] {returnType};     
                     }
@@ -170,19 +173,19 @@ public class HttpFunctionClassSourceGenerator : ISourceGenerator
             if (p.Name == "body" || p.GetAttributes().Any(a => a.AttributeClass.Name == "FromBodyAttribute")) 
                 return FunctionParameterBindingKind.Body;
             if (p.Type.Name == "HttpRequest")
-                return FunctionParameterBindingKind.PassThrough;
+                return FunctionParameterBindingKind.RequestPassThrough;
             if (route.Contains($"{{{p.Name}}}"))
                 return FunctionParameterBindingKind.Url;
-            if (new string[] { "String", "int32", "decimal" }.Contains(p.Type.Name))
+            if (new[] { "String", "int32", "decimal", "Reference" }.Contains(p.Type.Name))
                 return FunctionParameterBindingKind.Query;
-
+            
             return FunctionParameterBindingKind.Resolved;
         }
         
         string GetParameterType(IParameterSymbol p)
         {
             if (p.Type.Name == "Reference")
-                return "int";
+                return "string";
                 
             return p.Type.ToString();
         }
@@ -198,12 +201,9 @@ public class HttpFunctionClassSourceGenerator : ISourceGenerator
         {
             "using System;",
             "using System.IO;",
-            "using Newtonsoft.Json;",
             "using System.Threading.Tasks;",
-            "using Microsoft.AspNetCore.Http;",
-            "using Microsoft.AspNetCore.Mvc;",
-            "using Microsoft.Azure.WebJobs;",
-            "using Microsoft.Azure.WebJobs.Extensions.Http;"
+            "using Microsoft.Azure.Functions.Worker;",
+            "using Microsoft.Azure.Functions.Worker.Http;"
         });
 
         if (generateOpenApi)
@@ -219,7 +219,9 @@ public class HttpFunctionClassSourceGenerator : ISourceGenerator
 
         var classNamespace = string.Join(".", classSymbol.ContainingNamespace.ConstituentNamespaces);
 
-        var classDeclaration = $@"public partial class {classSymbol.GetName()}
+        var classDeclaration = $@"
+// ReSharper disable once ClassNeverInstantiated.Global
+public partial class {classSymbol.GetName()}
         {{
             {string.Join("\n\t", functions.Select(f => {
                 var parameters = f.Parameters
@@ -229,16 +231,22 @@ public class HttpFunctionClassSourceGenerator : ISourceGenerator
                 var functionStatements = new List<string>();
                 var bodyParameter = f.Parameters.FirstOrDefault(p => p.BindingKind == FunctionParameterBindingKind.Body);
                 if (bodyParameter != null)
-                    functionStatements.Add($"var {bodyParameter.Name} = JsonConvert.DeserializeObject<{bodyParameter.Type}>(await new StreamReader(req.Body).ReadToEndAsync(), JsonSerializerSettings);");
+                {
+                    if (bodyParameter.TargetType.Name == "Stream")
+                        functionStatements.Add($"var {bodyParameter.Name} = req.Body;");
+                    else
+                        functionStatements.Add($"var {bodyParameter.Name} = await this.DeserializeBody<{bodyParameter.Type}>(req.Body);");
+                }
                 
                 functionStatements.Add($@"
-                    return await this.Run(req, async () => {{
-                        var result = await this.{f.Name}(
+                    var result = await this.Run(req, async () => {{
+                        return this.GetHttpFunctionResult(await this.{f.Name}(
                             {string.Join(", ", f.Parameters.Select(GetConvertedParameterValue))}
-                        );
-                        return this.CreateActionResult(result);
+                        ));
                     }});
                 ");
+                
+                functionStatements.Add($"return await result.CreateResponse(req);");
 
                 var functionAttributes = new List<string>();
                 if (generateOpenApi) {
@@ -248,7 +256,9 @@ public class HttpFunctionClassSourceGenerator : ISourceGenerator
                     functionAttributes.AddRange(new[]
                     {
                         $"[OpenApiOperation(operationId: \"{f.Name}\", tags: new[] {{ \"{openApiTag}\" }}, Summary = \"{f.Summary}\", Description = \"{f.Description}\", Visibility = OpenApiVisibilityType.Important)]",
-                        $"[OpenApiSecurity(\"function_key\", SecuritySchemeType.ApiKey, Name = \"code\", In = OpenApiSecurityLocationType.Query)]"
+                        $"[OpenApiSecurity(\"bearer_auth\", SecuritySchemeType.Http, Scheme = OpenApiSecuritySchemeType.Bearer, BearerFormat = \"JWT\")]"
+                        
+//                        $"[OpenApiSecurity(\"function_key\", SecuritySchemeType.ApiKey, Name = \"code\", In = OpenApiSecurityLocationType.Query)]"
                     });
                     
                     foreach (var p in f.Parameters)
@@ -263,7 +273,7 @@ public class HttpFunctionClassSourceGenerator : ISourceGenerator
                                 "ParameterLocation.Query" : 
                                 "ParameterLocation.Path";
 
-                            functionAttributes.Add($"[OpenApiParameter(name: \"{p.Name}\", In = {parameterLocation}, Required = {(p.Required).ToString().ToLower()}, Type = typeof({p.Type}), Summary = \"{p.Name}\", Description = \"{p.Description}\", Visibility = OpenApiVisibilityType.Important)]");
+                            functionAttributes.Add($"[OpenApiParameter(name: \"{p.Name}\", In = {parameterLocation}, Required = {(p.Required).ToString().ToLower()}, Type = typeof({p.Type.Trim('?')}), Summary = \"{p.Name}\", Description = \"{p.Description}\", Visibility = OpenApiVisibilityType.Important)]");
                         }
                     }
 
@@ -283,15 +293,21 @@ public class HttpFunctionClassSourceGenerator : ISourceGenerator
                         } 
                     }
                 }
-                functionAttributes.Add($"[FunctionName(\"{f.Name}\")]");
+                functionAttributes.Add($"[Function(\"{f.Name}\")]");
 
                 return $@"
                     {string.Join("\n\t", functionAttributes)}
-                    public async Task<IActionResult> {f.Name}_(
-                        [HttpTrigger(AuthorizationLevel.Function, {string.Join(", ", f.Methods.Select(m => $"\"{m}\""))}, Route = ""{f.Route}"")]
-                        {string.Join(", ", new [] { "HttpRequest req"}.Concat(parameters))})
+                    public async Task<HttpResponseData> {f.Name}Foo(
+                        [HttpTrigger(AuthorizationLevel.Anonymous, {string.Join(", ", f.Methods.Select(m => $"\"{m}\""))}, Route = ""{f.Route}"")]
+                        {string.Join(", ", new [] { "HttpRequestData req"}.Concat(parameters))})
                     {{
+                        try {{
                         {string.Join("\n\t", functionStatements)}
+                        }} catch(MyObjects.Functions.BodyDeserializationException ex) {{
+                            return await MyObjects.Functions.Http.BadRequest().CreateResponse(req);
+                        }} finally {{
+                            this.LifetimeScope.Dispose();
+                        }}
                     }}
                 ";
             }))}
@@ -316,22 +332,20 @@ public class HttpFunctionClassSourceGenerator : ISourceGenerator
 
             if (p.BindingKind == FunctionParameterBindingKind.Query && targetType.Name.ToLower() != "string")
             {
-                switch (targetType.Name)
+                switch (targetType.Name.ToLower())
                 {
-                    case "Nullable":
-                        switch (targetType.TypeArguments[0].Name)
+                    case "nullable":
+                        switch (targetType.TypeArguments[0].Name.ToLower())
                         {
                             case "Int32":
-                                return $"string.IsNullOrEmpty({value}.ToString()) ? null : int.Parse({value})";
-                            case "Reference":
-                                return $"string.IsNullOrEmpty({value}.ToString()) ? null : {GetReference(targetType, $"int.Parse({value})")}";
+                                return $"string.IsNullOrEmpty({value}?.ToString()) ? null : int.Parse({value})";
                             default:
                                 return value;
                         }
                     case "int32":
-                        return $"string.IsNullOrEmpty({value}.ToString()) ? throw new ArgumentException() : int.Parse({value})";
-                    case "Reference":
-                        return $"string.IsNullOrEmpty({value}.ToString()) ? throw new ArgumentException() : {GetReference(targetType, $"int.Parse({value})")}";
+                        return $"string.IsNullOrEmpty({value}?.ToString()) ? throw new ArgumentException() : int.Parse({value})";
+                    case "reference":
+                        return $"string.IsNullOrEmpty({value}?.ToString()) ? null : {GetReference(targetType, value)}";
                 }
             }
 
@@ -360,7 +374,8 @@ public class HttpFunctionClassSourceGenerator : ISourceGenerator
                 case INamedTypeSymbol {Name: "HttpCreated"} httpCreated:
                     return new HttpFunctionReturnValue
                     {
-                        Code = 201
+                        Code = 201,
+                        Type = httpCreated.TypeArguments.Any() ? httpCreated.TypeArguments[0] : null
                     };
                 case INamedTypeSymbol {Name: "HttpConflict"} httpConflict:
                     return new HttpFunctionReturnValue
@@ -371,6 +386,26 @@ public class HttpFunctionClassSourceGenerator : ISourceGenerator
                     return new HttpFunctionReturnValue
                     {
                         Code = 401,
+                    };
+                case INamedTypeSymbol {Name: "HttpNotFound"} httpNotFound:
+                    return new HttpFunctionReturnValue
+                    {
+                        Code = 404,
+                    };
+                case INamedTypeSymbol {Name: "HttpBadRequest"} _:
+                    return new HttpFunctionReturnValue
+                    {
+                        Code = 400,
+                    };
+                case INamedTypeSymbol {Name: "HttpForbidden"} _:
+                    return new HttpFunctionReturnValue
+                    {
+                        Code = 403,
+                    };  
+                case INamedTypeSymbol {Name: "HttpNoContent"} _:
+                    return new HttpFunctionReturnValue
+                    {
+                        Code = 204,
                     };
                 default:
                     return new HttpFunctionReturnValue
@@ -405,7 +440,7 @@ public class HttpFunctionClassSourceGenerator : ISourceGenerator
 
     private static string GetReference(INamedTypeSymbol targetType, string value)
     {
-        return $"new Reference<{targetType.TypeArguments[0].GetFullName()}>({value})";
+        return $"this.GetReference<{targetType.TypeArguments[0].GetFullName()}>({value})";
     }
 }
 
@@ -419,7 +454,7 @@ public class PartialFunctionClassReceiver : ISyntaxReceiver
         {
             if (classDeclarationSyntax.Modifiers.Any(m => m.IsKind(SyntaxKind.PartialKeyword)))
             {
-                if (classDeclarationSyntax.BaseList?.Types.Any(t => t.ToString() == "HttpFunctionsBase") == true)
+                if (classDeclarationSyntax.BaseList?.Types.Any(t => t.ToString().StartsWith("HttpFunctions")) == true)
                 {
                     if (classDeclarationSyntax.Members.Any(m => m.IsKind(SyntaxKind.MethodDeclaration)
                                                                 && m.AttributeLists.SelectMany(l => l.Attributes)
