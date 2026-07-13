@@ -98,63 +98,7 @@ public partial class {userClassSymbol.GetName()}
     }
 }
 
-public static class ITypeSymbolExtensions
-{
-    public static string GetFullName(this ITypeSymbol type)
-    {
-        if (type is ITypeParameterSymbol)
-            return type.Name;
 
-        return $"{type.ContainingNamespace}.{type.GetName()}";
-    }
-
-    public static string GetName(this ITypeSymbol type)
-    {
-        if (type is ITypeParameterSymbol)
-            return type.Name;
-        
-        if (type is INamedTypeSymbol namedType)
-        {
-            if (namedType.IsGenericType)
-                return $"{type.Name}<{string.Join(", ", namedType.TypeArguments.Select(GetFullName))}>";
-        }
-
-        return type.Name;
-    }
-    
-    private static IEnumerable<ITypeSymbol> GetBaseTypeAndInterfaces(ITypeSymbol type)
-    {
-        yield return type;
-
-        if (type.BaseType is not null)
-        {
-            foreach (var t in GetBaseTypeAndInterfaces(type.BaseType))
-            {
-                yield return t;
-            }
-        }
-
-        foreach (var i in type.Interfaces)
-        {
-            foreach (var t in GetBaseTypeAndInterfaces(i))
-            {
-                yield return t;
-            }
-        }
-    }
-
-    public static IEnumerable<ISymbol> GetInheritedMembers(this ITypeSymbol type)
-    {
-        var types = GetBaseTypeAndInterfaces(type).Distinct(SymbolEqualityComparer.Default).OfType<ITypeSymbol>();
-        foreach (var t in types)
-        {
-            foreach (var member in t.GetMembers())
-            {
-                yield return member;
-            }
-        }
-    }
-}
 
 public class PartialDecoratorReceiver : ISyntaxReceiver
 {
