@@ -1,0 +1,71 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Linq.Expressions;
+using System.Threading.Tasks;
+
+namespace MyObjects;
+
+public interface ILazyLoadedCollection<T> : ILazyLoadedEnumerable<T>
+{
+    Task Add(T item);
+    Task Remove(T item);
+    Task Clear();
+    new Task<ICollection<T>> Initialized();
+}
+
+public class LazyLoadedCollection<T> : List<T>, ILazyLoadedCollection<T>
+{
+    public LazyLoadedCollection()
+    {
+    }
+
+    public LazyLoadedCollection(int capacity) : base(capacity)
+    {
+    }
+
+    public new Task Add(T item)
+    {
+        base.Add(item);
+        return Task.CompletedTask;
+    }
+
+    public new Task Remove(T item)
+    {
+        base.Remove(item);
+        return Task.CompletedTask;
+    }
+
+    public new Task Clear()
+    {
+        base.Clear();
+        return Task.CompletedTask;
+    }
+
+    Task<ICollection<T>> ILazyLoadedCollection<T>.Initialized()
+    {
+        return Task.FromResult((ICollection<T>)this);
+    }
+
+    Task<IEnumerable<T>> ILazyLoadedEnumerable<T>.Initialized()
+    {
+        return Task.FromResult((IEnumerable<T>)this);
+    }
+
+    public async Task<K> Initialized<K>(Func<IEnumerable<T>, Task<K>> func)
+    {
+        return await func(this);
+    }
+
+    public async Task<K> Initialized<K>(Func<IEnumerable<T>, K> func)
+    {
+        return await Task.FromResult(func(this));
+    }
+    
+    private IQueryable<T>? innerQueryable;
+    private IQueryable<T> InnerQueryable => this.innerQueryable ??= this.AsQueryable();
+    
+    public Type ElementType => this.InnerQueryable.ElementType;
+    public Expression Expression => this.InnerQueryable.Expression;
+    public IQueryProvider Provider => this.InnerQueryable.Provider;
+}

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using MyObjects.Demo.Model.Products;
 
 namespace MyObjects.Demo.Model.Orders
@@ -10,16 +11,18 @@ namespace MyObjects.Demo.Model.Orders
         public virtual string Number { get; }
         public virtual OrderStatus Status { get; protected set; } = OrderStatus.New;
         
-        public virtual IEnumerable<SalesOrderLine> Lines => this.lines;
+        private readonly ILazyLoadedCollection<SalesOrderLine> lines = new LazyLoadedCollection<SalesOrderLine>();
+        public virtual ILazyLoadedEnumerable<SalesOrderLine> Lines => this.lines;
 
-        public virtual decimal Total => this.Lines.Sum(l => l.Value);
+        public virtual Task<decimal> GetTotal() => this.Lines.Initialized(ls => ls.Sum(l => l.Value));
 
         public SalesOrder(string number)
         {
             this.Number = number;
         }
 
-        protected internal virtual SalesOrderLine AddLine(Product product, decimal price, decimal quantity = 1)
+        protected internal virtual async Task<SalesOrderLine> AddLine(Product product, decimal price,
+            decimal quantity = 1)
         {
             var line = new SalesOrderLine(this, product)
             {
@@ -27,7 +30,7 @@ namespace MyObjects.Demo.Model.Orders
                 Quantity = quantity
             };
             
-            this.lines.Add(line);
+            await this.lines.Add(line);
             
             return line;
         }
@@ -36,6 +39,16 @@ namespace MyObjects.Demo.Model.Orders
         {
             this.Status = OrderStatus.Canceled;
             this.Publish(new SalesOrderCanceled(this));
+        }
+
+        protected internal virtual async Task RemoveLine(SalesOrderLine lineA)
+        {
+            await this.lines.Remove(lineA);
+        }
+
+        protected internal virtual async Task ClearLines()
+        {
+            await this.lines.Clear();
         }
     }
 }

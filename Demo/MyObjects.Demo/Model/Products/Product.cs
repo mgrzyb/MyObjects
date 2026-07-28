@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
+using System.Threading.Tasks;
+using MyObjects.Demo.Model.Products.Commands;
 
 namespace MyObjects.Demo.Model.Products
 {
@@ -9,12 +11,12 @@ namespace MyObjects.Demo.Model.Products
         public virtual partial string Name { get; protected internal set; }
 
         [Property, MaxLength(500)]
-        private string description;
+        private string description = "";
         
         public virtual int? ExternalId { get; protected internal set; }
 
         [Property]
-        private string foo;
+        private string foo = "";
 
         [PropertyValidator(nameof(foo))]
         private static bool IsValidFoo(string foo)
@@ -28,11 +30,28 @@ namespace MyObjects.Demo.Model.Products
             return true;
         }
 
-        public virtual ICollection<ProductCategory> Categories => this.categories;
+        private readonly ILazyLoadedCollection<ProductCategory> categories = new LazyLoadedCollection<ProductCategory>();
+        public virtual ILazyLoadedEnumerable<ProductCategory> Categories => this.categories;
+        
 
         public Product(string name)
         {
-            Name = name;
+            this.Name = name;
+        }
+
+        public virtual async Task AddToCategory(ProductCategory c)
+        {
+            await this.categories.Add(c);
+        }
+
+        public virtual async Task RemoveFromCategory(ProductCategory c)
+        {
+            await this.categories.Remove(c);
+        }
+
+        public virtual async Task UpdateCategories(IReadOnlyList<ProductCategory> c)
+        {
+            (await this.categories.Initialized()).Patch(c);
         }
     }
 }

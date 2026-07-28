@@ -29,21 +29,21 @@ public partial class CreateProduct : Command<Reference<Product>>
         {
         }
 
-        public override async Task<Reference<Product>> Handle(CreateProduct command, CancellationToken cancellationToken)
+        public override async Task<Reference<Product>> Handle(CreateProduct command,
+            CancellationToken cancellationToken)
         {
             var product = new Product(command.Name)
             {
                 Description = command.Description,
-                ExternalId = command.ExternalId, 
+                ExternalId = command.ExternalId,
             };
 
             foreach (var category in await this.Session.ResolveMany(command.Categories))
             {
-                product.Categories.Add(category);
+                await product.AddToCategory(category);
             }
-            
+
             return await this.Session.Save(product);
         }
     }
-
 }

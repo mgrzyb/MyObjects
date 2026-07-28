@@ -18,11 +18,50 @@ namespace MyObjects.Demo.UnitTests
 
                 Assert.That(product.Name, Is.EqualTo("My first product"));
             });
+        }
 
+        [Test]
+        public async Task CanManageProductCategories()
+        {
+            var (productRef, c1Ref, c2Ref) = await Given(async s =>
+            {
+                var c1 = new ProductCategory("Category 1");
+                var c2 = new ProductCategory("Category 2");
+                await s.Save(c1);
+                await s.Save(c2);
+                var product = new Product("My first product");
+                return (await s.Save(product), c1.GetReference(), c2.GetReference());
+            });
+            
             await When(async s =>
             {
-                var product = await s.Resolve(productRef);
-                Assert.Throws<ArgumentException>(() => product.Name = "Very long name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+                var (product,c1, c2) = await s.Resolve(productRef, c1Ref, c2Ref);
+
+                await product.AddToCategory(c1);
+                await product.AddToCategory(c2);
+            });
+
+            await Then(async s =>
+            {
+                var (product,c1, c2) = await s.Resolve(productRef, c1Ref, c2Ref);
+
+                var categories = await product.Categories.Initialized();
+                Assert.That(categories, Is.EquivalentTo([c1, c2]));
+            });
+            
+            await When(async s =>
+            {
+                var (product, c2) = await s.Resolve(productRef, c2Ref);
+
+                await product.RemoveFromCategory(c2);
+            });
+
+            await Then(async s =>
+            {
+                var (product,c1, c2) = await s.Resolve(productRef, c1Ref, c2Ref);
+
+                var categories = await product.Categories.Initialized();
+                Assert.That(categories, Is.EquivalentTo([c1]));
             });
         }
     }

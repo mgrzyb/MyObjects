@@ -199,6 +199,7 @@ namespace MyObjects.NHibernate
                        && elementType.IsAssignableTo(typeof(AggregateRoot)) 
                        && memberInfo.DeclaringType != elementType;
             });
+            
             modelMapper.IsList((info, declared) =>
             {
                 if (declared)
@@ -209,9 +210,24 @@ namespace MyObjects.NHibernate
 
                 var propertyType = backingField?.GetPropertyOrFieldType() ?? info.GetPropertyOrFieldType();
                 var isGenericList = propertyType.IsGenericType &&
-                                    propertyType.GetGenericTypeDefinition() == typeof(IList<>);
+                                    (propertyType.GetGenericTypeDefinition() == typeof(IList<>));
                 return isGenericList;
             });
+            
+            modelMapper.IsBag((info, declared) =>
+            {
+                if (declared)
+                    return true;
+
+                var backingField = info.DeclaringType.GetField(info.Name,
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.IgnoreCase);
+
+                var propertyType = backingField?.GetPropertyOrFieldType() ?? info.GetPropertyOrFieldType();
+                var isGenericList = propertyType.IsGenericType &&
+                                    (propertyType.GetGenericTypeDefinition() == typeof(ICollection<>) || propertyType.GetGenericTypeDefinition() == typeof(ILazyLoadedCollection<>));
+                return isGenericList;
+            });
+            
         }
 
         // A "...Base" class (e.g. WorkflowNodeBase<T>) is a transparent mapped-superclass: it is not
@@ -222,7 +238,7 @@ namespace MyObjects.NHibernate
 
         private static void CustomizeAccess(PropertyPath member, IEntityPropertyMapper customizer)
         {
-            if (member.LocalMember is PropertyInfo { CanWrite: false } p)
+            if (member.LocalMember is PropertyInfo p)
             {
                 var backField = member.LocalMember.DeclaringType.GetField(BackFieldNamingStrategy.GetFieldName(p.Name), BindingFlags.Instance | BindingFlags.NonPublic);
                 if (backField != null)
@@ -239,6 +255,20 @@ namespace MyObjects.NHibernate
         private static void OnBeforeMapCollection(IModelInspector inspector, PropertyPath member,
             ICollectionPropertiesMapper customizer)
         {
+            CustomizeAccess(member, customizer);
+
+            var collectionType = member.LocalMember.GetPropertyOrFieldType();
+            if (collectionType.IsEnumerable(out var collectionElementType) && collectionType.IsAssignableTo(typeof(ILazyLoadedEnumerable<>).MakeGenericType(collectionElementType)))
+            {
+                customizer.Lazy(CollectionLazy.Lazy);
+                customizer.Type(
+                    typeof(PersistentAsyncLazyBagType<>).MakeGenericType(collectionElementType));
+            }
+            else
+            {
+                customizer.Lazy(CollectionLazy.Extra);
+            }
+
             if(member.LocalMember.GetCustomAttribute<FetchAttribute>() is {} fetch)
             {
                 customizer.Fetch(fetch.Mode);
@@ -259,7 +289,7 @@ namespace MyObjects.NHibernate
                 }
                 else
                 {
-                    var a = member.LocalMember.GetPropertyOrFieldType();
+                    var a = collectionType;
                     if (a.IsEnumerable(out var elementType))
                     {
                         mapper.ForeignKey(
@@ -274,7 +304,7 @@ namespace MyObjects.NHibernate
             }
             else
             {
-                if (member.LocalMember.GetPropertyOrFieldType().IsEnumerable(out var elementType) &&
+                if (collectionType.IsEnumerable(out var elementType) &&
                     typeof(Entity).IsAssignableFrom(elementType))
                 {
                     var parentRef = elementType
@@ -294,7 +324,7 @@ namespace MyObjects.NHibernate
                     }
                 }
 
-                customizer.Cascade(Cascade.All | Cascade.DeleteOrphans);
+                customizer.Cascade(Cascade.All.Include(Cascade.DeleteOrphans));
             }
         }
     }

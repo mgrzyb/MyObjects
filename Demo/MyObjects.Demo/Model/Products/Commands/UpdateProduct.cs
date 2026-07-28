@@ -30,7 +30,7 @@ public partial class UpdateProduct : Command<VersionedReference<Product>>
                 product.Description = command.Description ?? product.Description;
                 product.ExternalId = command.ExternalId ?? product.ExternalId;
                 if (command.Categories != null)
-                    product.Categories.Patch(await this.Session.ResolveMany(command.Categories));
+                    await product.UpdateCategories(await this.Session.ResolveMany(command.Categories));
             });
 
             return product.GetVersionedReference();

@@ -74,7 +74,11 @@ public class EntitySourceGenerator : IIncrementalGenerator
             if (classSymbol.GetMembers().OfType<IPropertySymbol>().Any(p => p.Name == propertyName))
                 continue;
 
-            propertyFields.Add(new PropertyFieldInfo(field.Name, field.Type.GetFullName(), classSymbol.GetCustomValidatorForMember(field.Name, field.Type)));
+            propertyFields.Add(new PropertyFieldInfo(
+                field.Name, 
+                field.Type.GetFullName(), 
+                field.GetAttributes().Where(attr => attr.AttributeClass?.Name is not "PropertyAttribute" and not "Property"), 
+                classSymbol.GetCustomValidatorForMember(field.Name, field.Type)));
         }
 
         return propertyFields;
@@ -156,6 +160,9 @@ public class EntitySourceGenerator : IIncrementalGenerator
         sb.AppendLine($"public partial class {entityClass.ClassName}");
         sb.AppendLine("{");
 
+        sb.AppendLine();
+        sb.AppendLine($"    protected {entityClass.ClassName}() {{}}");
+        
         foreach (var field in entityClass.PropertyFields)
         {
             GenerateFieldBasedProperty(sb, field);
@@ -214,6 +221,7 @@ public class EntitySourceGenerator : IIncrementalGenerator
     private static void GenerateFieldBasedProperty(StringBuilder sb, PropertyFieldInfo field)
     {
         sb.AppendLine();
+        sb.AppendLine($"    {string.Join(" ", field.Attributes.Select(attr => $"[{attr.AttributeClass?.Name.Replace("Attribute", "")}({string.Join(", ", attr.ConstructorArguments.Select(arg => arg.Value?.ToString() ?? "null"))})]"))}");
         sb.AppendLine($"    public virtual {field.TypeName} {field.PropertyName}");
         sb.AppendLine("    {");
         sb.AppendLine($"        get => {field.FieldName};");
@@ -268,13 +276,16 @@ public class EntitySourceGenerator : IIncrementalGenerator
     {
         public string FieldName { get; }
         public string TypeName { get; }
+        public IEnumerable<AttributeData> Attributes { get; }
         public string PropertyName { get; }
         public IMethodSymbol? CustomValidator { get; }
 
-        public PropertyFieldInfo(string fieldName, string typeName, IMethodSymbol? customValidator)
+        public PropertyFieldInfo(string fieldName, string typeName, IEnumerable<AttributeData> attributes,
+            IMethodSymbol? customValidator)
         {
             this.FieldName = fieldName;
             this.TypeName = typeName;
+            this.Attributes = attributes;
             this.CustomValidator = customValidator;
             this.PropertyName = char.ToUpper(fieldName[0]) + fieldName.Substring(1);
         }

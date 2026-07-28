@@ -10,17 +10,18 @@ public partial class ProductCategory : AggregateRoot
     public virtual int? ExternalId { get; protected internal set; }
     public virtual ProductCategory Parent { get; protected set; }
     
+    private readonly ICollection<ProductCategory> children = new List<ProductCategory>();
     [FetchWithSubselect]
     public virtual IEnumerable<ProductCategory> Children => this.children;
     
     public ProductCategory(string name)
     {
-        Name = name;
+        this.Name = name;
     }
 
     public ProductCategory(string name, ProductCategory parent) : this(name)
     {
-        Parent = parent;
+        this.Parent = parent;
     }
 
     public virtual void MoveUnder(ProductCategory parent)
