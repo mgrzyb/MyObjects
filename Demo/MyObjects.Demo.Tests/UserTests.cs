@@ -1,13 +1,9 @@
 ﻿using NUnit.Framework;
 using System.Threading.Tasks;
+using MyObjects.Demo.Model;
 using MyObjects.Identity;
-using MyObjects.Identity.Events;
-
 using MyObjects.Demo.Model.Identity;
 using MyObjects.Demo.Model.Identity.Commands;
-
-using MyObjects.Testing;
-using MyObjects.Tests;
 
 namespace MyObjects.Demo.UnitTests
 {
@@ -29,13 +25,15 @@ namespace MyObjects.Demo.UnitTests
         [Test]
         public async Task Given_UserIdentity_AuthenticateUser_with_correct_credentials_returns_User_ref()
         {
+            var email = EmailAddress.ParseOrThrow("elo@melo.com");
+
             var userRef = await Given(async s =>
             {
-                var identity = new UserIdentity(new UsernameAndPasswordCredentials("user", "password"));
-                return await s.Save(new User(identity));
+                var identity = new UserIdentity(new UsernameAndPasswordCredentials(email, "password"));
+                return await s.Save(new User(identity, email));
             });
 
-            var authenticatedUserRef = await When(new AuthenticateUser(new UsernameAndPasswordCredentials("user", "password")));
+            var authenticatedUserRef = await When(new AuthenticateUser(new UsernameAndPasswordCredentials(email, "password")));
 
             Assert.That(authenticatedUserRef, Is.EqualTo(userRef));
             // Assert.That(this.DomainEvents, Has.One.Event<UserIdentityVerified>());
@@ -46,8 +44,9 @@ namespace MyObjects.Demo.UnitTests
         {
             var userRef = await Given(async s =>
             {
-                var identity = new UserIdentity(new UsernameAndPasswordCredentials("user", "password"));
-                return await s.Save(new User(identity));
+                var email = EmailAddress.ParseOrThrow("elo@melo.com");
+                var identity = new UserIdentity(new UsernameAndPasswordCredentials(email, "password"));
+                return await s.Save(new User(identity, email));
             });
 
             var authenticatedUserRef = await When(new AuthenticateUser(new UsernameAndPasswordCredentials("wrong user", "password")));
@@ -58,13 +57,15 @@ namespace MyObjects.Demo.UnitTests
         [Test]
         public async Task Given_UserIdentity_AuthenticateUser_with_incorrect_password_returns_null()
         {
+            var email = EmailAddress.ParseOrThrow("elo@melo.com");
+
             var userRef = await Given(async s =>
             {
-                var identity = new UserIdentity(new UsernameAndPasswordCredentials("user", "password"));
-                return await s.Save(new User(identity));
+                var identity = new UserIdentity(new UsernameAndPasswordCredentials(email, "password"));
+                return await s.Save(new User(identity, email));
             });
 
-            var authenticatedUserRef = await When(new AuthenticateUser(new UsernameAndPasswordCredentials("user", "wrong password")));
+            var authenticatedUserRef = await When(new AuthenticateUser(new UsernameAndPasswordCredentials(email, "wrong password")));
 
             Assert.That(authenticatedUserRef, Is.Null);
 //            Assert.That(this.DomainEvents, Has.One.Event<UserIdentityVerificationFailed>());

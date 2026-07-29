@@ -6,21 +6,40 @@ using NHibernate.UserTypes;
 
 namespace MyObjects.NHibernate
 {
-    public abstract class UserType<T> : IUserType
+    public abstract class UserType<T>(SqlType sqlType) : IUserType
     {
-        public T? Instance => default(T);
-        
         public Type ReturnedType => typeof(T);
-        
-        public new abstract bool Equals(object? x, object? y);
-        public abstract int GetHashCode(object x);
+
+        public SqlType[] SqlTypes { get; } = [sqlType];
+
+        public new bool Equals(object? x, object? y)
+        {
+            return object.Equals(x, y);
+        }
+
+        public int GetHashCode(object x)
+        {
+            return  x?.GetHashCode() ?? 0;
+        }
+
         public abstract object NullSafeGet(DbDataReader rs, string[] names, ISessionImplementor session, object owner);
         public abstract void NullSafeSet(DbCommand cmd, object value, int index, ISessionImplementor session);
         public abstract object DeepCopy(object value);
-        public abstract object Replace(object original, object target, object owner);
-        public abstract object Assemble(object cached, object owner);
-        public abstract object Disassemble(object value);
-        public abstract SqlType[] SqlTypes { get; }
         public abstract bool IsMutable { get; }
+        
+        public object Replace(object original, object target, object owner)
+        {
+            throw new NotImplementedException();
+        }
+
+        public object Assemble(object cached, object owner)
+        {
+            throw new NotImplementedException();
+        }
+
+        public object Disassemble(object value)
+        {
+            throw new NotImplementedException();
+        }
     }
 }

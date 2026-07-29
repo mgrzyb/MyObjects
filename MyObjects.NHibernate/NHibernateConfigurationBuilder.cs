@@ -48,9 +48,9 @@ namespace MyObjects.NHibernate
             return this;
         }
 
-        public NHibernateConfigurationBuilder AddUserType<T>() where T : UserType<T>
+        public NHibernateConfigurationBuilder AddUserType<TValue, TUserType>() where TUserType : UserType<TValue>
         {
-            this.modelMappingConventions.AddUserType<T>();
+            this.modelMappingConventions.AddUserType<TValue, TUserType>();
             return this;
         }
         
@@ -58,6 +58,7 @@ namespace MyObjects.NHibernate
         {
             var cfg = new Configuration();
             cfg.AppendListeners(ListenerType.LoadCollection, new [] { new WarnAboutSyncInitializationListener() });
+            cfg.AppendListeners(ListenerType.Load, new [] { new WarnAboutSyncInitializationListener() });
             cfg.AddMapping(this.BuildModelMapping());
             this.persistenceStrategy.ApplyTo(cfg);
             return cfg;
@@ -68,32 +69,52 @@ namespace MyObjects.NHibernate
             var modelMapper = new ConventionModelMapper();
             this.modelMappingConventions.ApplyTo(modelMapper);
 
-            var modelTypes = this.modelAssemblies
+            var entityTypes = this.modelAssemblies
                 .SelectMany(a => a.GetTypes())
                 .Where(t => typeof(Entity).IsAssignableFrom(t))
                 .Where(t => !t.IsGenericType)
                 .Concat(this.modelTypes)
                 .ToHashSet();
 
-            foreach (var modelType in modelTypes.ToList())
+            foreach (var modelType in entityTypes.ToList())
             {
                 // Ensure all base types are added to modelTypes
                 // This ensures that closed generic types used as base classes are mapped
                 modelType.GetBaseTypes()
                     .Where(t => typeof(Entity).IsAssignableFrom(t))
                     .ToList()
-                    .ForEach(t => modelTypes.Add(t));
+                    .ForEach(t => entityTypes.Add(t));
             }
 
+            var opaqueStringTypes = this.modelAssemblies
+                .SelectMany(a => a.GetTypes())
+                .Where(t => typeof(IOpaqueString<>).MakeGenericType(t).IsAssignableFrom(t))
+                .ToHashSet();
+
+            foreach (var stringValueType in opaqueStringTypes)
+            {
+                this.modelMappingConventions.AddUserType(stringValueType, typeof(OpaqueStringUserType<>).MakeGenericType(stringValueType));
+            }
+
+            var opaqueIntTypes = this.modelAssemblies
+                .SelectMany(a => a.GetTypes())
+                .Where(t => typeof(IOpaqueInt<>).MakeGenericType(t).IsAssignableFrom(t))
+                .ToHashSet();
+
+            foreach (var intValueType in opaqueIntTypes)
+            {
+                this.modelMappingConventions.AddUserType(intValueType, typeof(OpaqueIntUserType<>).MakeGenericType(intValueType));
+            }
+            
             this.persistenceStrategy.ApplyTo(modelMapper);
 
-            var mapping = modelMapper.CompileMappingFor(modelTypes);
+            var mapping = modelMapper.CompileMappingFor(entityTypes);
             
             return mapping;
         }
     }
 
-    public class WarnAboutSyncInitializationListener : IInitializeCollectionEventListener
+    public class WarnAboutSyncInitializationListener : IInitializeCollectionEventListener, ILoadEventListener
     {
         public Task OnInitializeCollectionAsync(InitializeCollectionEvent @event, CancellationToken cancellationToken)
         {
@@ -102,7 +123,17 @@ namespace MyObjects.NHibernate
         
         public void OnInitializeCollection(InitializeCollectionEvent @event)
         {
-            Console.WriteLine("WARN: Sync initialization of collection: " + @event.Collection.Role);
+            Console.WriteLine("WARN: Sync initialization of collection: " + @event.Collection.Role + " with owner: " + @event.Collection.Owner);
+        }
+
+        public Task OnLoadAsync(LoadEvent @event, LoadType loadType, CancellationToken cancellationToken)
+        {
+            return Task.CompletedTask;
+        }
+
+        public void OnLoad(LoadEvent @event, LoadType loadType)
+        {
+            Console.WriteLine("WARN: Sync load of entity: " + @event.EntityClassName + " with ID: " + @event.EntityId);
         }
     }
 }

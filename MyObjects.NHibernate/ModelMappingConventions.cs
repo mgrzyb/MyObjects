@@ -3,6 +3,7 @@ using System.Reflection;
 using NHibernate;
 using NHibernate.Mapping.ByCode;
 using NHibernate.Properties;
+using NHibernate.UserTypes;
 
 namespace MyObjects.NHibernate
 {
@@ -11,11 +12,18 @@ namespace MyObjects.NHibernate
         private static readonly BackFieldStrategy BackFieldNamingStrategy = new BackFieldStrategy();
         private readonly Dictionary<Type, Type> userTypes = new Dictionary<Type, Type>();
         
-        public void AddUserType<T>() where T : UserType<T>
+        public void AddUserType<TValue, TType>() where TType : UserType<TValue>
         {
-            this.userTypes.Add(typeof(T).GetProperty(nameof(UserType<T>.Instance)).PropertyType, typeof(T));
+            this.userTypes.Add(typeof(TValue), typeof(TType));
         }
 
+        public void AddUserType(Type valueType, Type userType)
+        {
+            if (!userType.IsAssignableTo(typeof(IUserType)))
+                throw new ArgumentException($"Type {userType.FullName} is not a IUserType.");
+            this.userTypes.Add(valueType, userType);
+        }
+        
         public void ApplyTo(ConventionModelMapper modelMapper)
         {
             modelMapper.IsTablePerClassHierarchy((type, declared) =>

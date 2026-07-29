@@ -11,10 +11,10 @@ namespace MyObjects.Identity
 
     public class UserIdentity
     {
-        private static readonly ILookupNormalizer usernameNormalizer = new UpperInvariantLookupNormalizer();
+        private static readonly ILookupNormalizer UsernameNormalizer = new UpperInvariantLookupNormalizer();
         public static string NormalizeUsername(string username)
         {
-            return usernameNormalizer.NormalizeName(username.Trim());
+            return UsernameNormalizer.NormalizeName(username.Trim());
         }
 
         public static Expression<Func<T, bool>> MatchPrincipalByUsername<T>(string username) where T : IHasIdentity

@@ -32,7 +32,7 @@ public class CreateUser : Command<OneOf<Reference<User>, CreateUserError>>
                 return CreateUserError.UsernameAlreadyTaken;
             
             var identity = new UserIdentity(command.Credentials);
-            return await this.Session.Save(new User(identity));
+            return await this.Session.Save(new User(identity, EmailAddress.ParseOrThrow("elo@melo.com")));
         }
     }
 }
