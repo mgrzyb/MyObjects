@@ -1,11 +1,10 @@
 ﻿using System.Threading;
 using System.Threading.Tasks;
-using MediatR;
 
 namespace MyObjects
 {
     public interface ICommandHandler<in TCommand, TResult>
-        where TCommand : IRequest<TResult>
+        where TCommand : ICommand<TResult>
     {
         Task<TResult> Handle(TCommand command, CancellationToken cancellationToken);
     }
@@ -26,7 +25,7 @@ namespace MyObjects
     }
 
     public abstract class CommandHandler<TCommand> : CommandHandlerBase, ICommandHandler<TCommand, Unit>
-        where TCommand : IRequest<Unit>
+        where TCommand : ICommand<Unit>
     {
         protected CommandHandler(IDependencies dependencies) : base(dependencies)
         {
@@ -48,7 +47,7 @@ namespace MyObjects
     }
 
     public abstract class CommandHandler<TCommand, TResponse> : CommandHandlerBase, ICommandHandler<TCommand, TResponse>
-        where TCommand : IRequest<TResponse>
+        where TCommand : ICommand<TResponse>
     {
         protected CommandHandler(IDependencies dependencies) : base(dependencies)
         {
@@ -85,7 +84,7 @@ namespace MyObjects
 
     public abstract class CommandHandlerWithAdvancedSession<TAdvancedSession, TCommand> : CommandHandlerWithAdvancedSession<TAdvancedSession>,
         ICommandHandler<TCommand, Unit>
-        where TCommand : IRequest<Unit>
+        where TCommand : ICommand<Unit>
     {
         protected CommandHandlerWithAdvancedSession(IDependencies dependencies) : base(dependencies)
         {
@@ -107,7 +106,7 @@ namespace MyObjects
     }
 
     public abstract class CommandHandlerWithAdvancedSession<TAdvancedSession, TResponse, TCommand> : CommandHandlerWithAdvancedSession<TAdvancedSession>, ICommandHandler<TCommand, TResponse>
-        where TCommand : IRequest<TResponse>
+        where TCommand : ICommand<TResponse>
     {
         protected CommandHandlerWithAdvancedSession(IDependencies dependencies) : base(dependencies)
         {

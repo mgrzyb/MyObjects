@@ -1,5 +1,4 @@
 using Autofac;
-using MediatR;
 
 namespace MyObjects.Infrastructure;
 
@@ -29,7 +28,7 @@ internal class DurableTaskQueueFactory : IDurableTaskQueueFactory
     }
 }
 
-public class RunDurableTask : Command, IRequest<Unit>
+public class RunDurableTask : Command
 {
     public readonly Reference<DurableTask> TaskRef;
     public readonly Func<IComponentContext, Task> Run;
@@ -68,9 +67,9 @@ internal class DurableTaskQueue<TArgs> : IDurableTaskQueue<TArgs>
         this.innerQueue = innerQueue;
     }
 
-    public async Task Enqueue<T>(TArgs args) where T : IDurableTaskHandler<TArgs>
+    public async Task Enqueue<THandler>(TArgs args) where THandler : IDurableTaskHandler<TArgs>
     {
-        var taskRef = await this.session.Save(new DurableTask(typeof(T), args));
-        this.innerQueue.Enqueue((taskRef, c => c.Resolve<T>().Run(args)));
+        var taskRef = await this.session.Save(new DurableTask(typeof(THandler), args));
+        this.innerQueue.Enqueue((taskRef, c => c.Resolve<THandler>().Run(args)));
     }
 }

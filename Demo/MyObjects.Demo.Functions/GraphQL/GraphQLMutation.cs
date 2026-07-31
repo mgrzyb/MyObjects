@@ -1,7 +1,6 @@
 using System.Linq;
 using System.Threading.Tasks;
 using HotChocolate;
-using MediatR;
 using MyObjects.CRUD;
 using MyObjects.Demo.Functions.Model;
 using MyObjects.Demo.Model;

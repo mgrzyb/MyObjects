@@ -1,5 +1,5 @@
 using Autofac;
-using MediatR;
+
 using MyObjects.NHibernate;
 
 namespace MyObjects.Infrastructure.Setup;
@@ -42,33 +42,24 @@ public class CommandHandlerRegistration
         return this;
     }
 
-    public RequestHandlerRegistration RunInLifetimeScope()
+    public CommandHandlerRegistration RunInLifetimeScope()
     {
-        this.Builder.RegisterGeneric(typeof(LifetimeScopeCommandHandlerAdapter<,>)).AsImplementedInterfaces();
+        this.Builder.RegisterGeneric(typeof(LifetimeScopeCommandHandlerDecorator<,>)).AsImplementedInterfaces();
 
         return this.Complete(true);
     }
     
-    public RequestHandlerRegistration Retry()
+    public CommandHandlerRegistration Retry()
     {
-        this.Builder.RegisterGeneric(typeof(CommandHandlerAdapter<,>)).AsImplementedInterfaces();        
         this.Builder.RegisterGenericDecorator(
-            typeof(RetryRequestHandlerDecorator<,>),
-            typeof(IRequestHandler<,>));
+            typeof(RetryCommandHandlerDecorator<,>),
+            typeof(ICommandHandler<,>));
 
         return this.Complete(true);
     }
 
-    internal RequestHandlerRegistration Complete(bool completedAlready = false)
+    internal CommandHandlerRegistration Complete(bool completedAlready = false)
     {
-        if (this.completed || completedAlready)
-        {
-            this.completed = true;
-            return new RequestHandlerRegistration(this.Builder);
-        }
-
-        this.Builder.RegisterGeneric(typeof(CommandHandlerAdapter<,>)).AsImplementedInterfaces();
-        this.completed = true;
-        return new RequestHandlerRegistration(this.Builder);
+        return new CommandHandlerRegistration(this.Builder);
     }
 }

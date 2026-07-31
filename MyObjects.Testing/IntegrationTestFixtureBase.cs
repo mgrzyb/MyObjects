@@ -4,7 +4,7 @@ using System.Reflection;
 using System.Threading.Tasks;
 using Autofac;
 using Autofac.Core;
-using MediatR;
+
 using MyObjects.Demo.Functions;
 using MyObjects.Infrastructure;
 using MyObjects.Infrastructure.Setup;

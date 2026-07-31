@@ -1,8 +1,6 @@
-﻿using MediatR;
-
-namespace MyObjects
+﻿namespace MyObjects
 {
-    public interface IDomainEvent : INotification
+    public interface IDomainEvent
     {
     }
 }

@@ -1,13 +1,12 @@
 using Autofac;
-using MyObjects.Infrastructure;
 
-namespace MyObjects.Demo.Functions;
+namespace MyObjects.Infrastructure.Setup;
 
 public static class EventBusSetupExtensions
 {
     public static MyObjectsRegistration UseDomainEventBus(this MyObjectsRegistration registration)
     {
-        registration.Builder.RegisterType<MediatorDomainEventBus>().AsImplementedInterfaces().InstancePerLifetimeScope();
+        registration.Builder.RegisterType<DomainEventBus>().AsImplementedInterfaces().InstancePerLifetimeScope();
         return registration;
     }
 }

@@ -1,31 +1,28 @@
 ﻿using System.Threading;
 using System.Threading.Tasks;
-using MediatR;
 
 namespace MyObjects
 {
-    public interface IDomainEventHandler<in T> : INotificationHandler<T> where T : INotification
+    public interface IDomainEventHandler<in T> where T : IDomainEvent
     {
+        Task Handle(T domainEvent, CancellationToken cancellationToken);
     }
 
     public abstract class DomainEventHandler
     {
         protected ISession Session { get; }
-        protected IMediator Mediator { get; }
         protected DomainEventHandler(IDependencies dependencies)
         {
             this.Session = dependencies.Session;
-            this.Mediator = dependencies.Mediator;
         }
 
         public interface IDependencies
         {
             ISession Session { get; }
-            IMediator Mediator { get; }
         }
     }
 
-    public abstract class DomainEventHandler<T> : DomainEventHandler, IDomainEventHandler<T> where T : INotification
+    public abstract class DomainEventHandler<T> : DomainEventHandler, IDomainEventHandler<T> where T : IDomainEvent
     {
         protected DomainEventHandler(IDependencies dependencies) : base(dependencies)
         {
@@ -49,22 +46,19 @@ namespace MyObjects
     public class DomainEventHandlerWithAdvancedSession<TAdvancedSession>
     {
         protected ISession<TAdvancedSession> Session { get; }
-        protected IMediator Mediator { get; }
 
         protected DomainEventHandlerWithAdvancedSession(IDependencies dependencies)
         {
             this.Session = dependencies.Session;
-            this.Mediator = dependencies.Mediator;
         }
 
         public interface IDependencies
         {
             ISession<TAdvancedSession> Session { get; }
-            IMediator Mediator { get; }
         }
     }
 
-    public abstract class DomainEventHandlerWithAdvancedSession<TAdvancedSession, T> : DomainEventHandlerWithAdvancedSession<TAdvancedSession>, IDomainEventHandler<T> where T : INotification
+    public abstract class DomainEventHandlerWithAdvancedSession<TAdvancedSession, T> : DomainEventHandlerWithAdvancedSession<TAdvancedSession>, IDomainEventHandler<T> where T : IDomainEvent
     {
         protected DomainEventHandlerWithAdvancedSession(IDependencies dependencies) : base(dependencies)
         {

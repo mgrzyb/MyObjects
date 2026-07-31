@@ -4,7 +4,7 @@ using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using Autofac;
-using MediatR;
+
 using MyObjects.Demo.Functions;
 using MyObjects.Infrastructure;
 using MyObjects.Infrastructure.Setup;
@@ -13,7 +13,6 @@ namespace MyObjects.Testing;
 
 public abstract class DomainModelTestFixture<TAdvancedSession> : ContainerBasedTestFixture, IDomainEventBus
 {
-
     private IList<IDomainEvent> domainEvents;
     protected IEnumerable<IDomainEvent> DomainEvents => this.domainEvents;
 
@@ -122,7 +121,7 @@ public abstract class DomainModelTestFixture<TAdvancedSession> : ContainerBasedT
         }
     }
 
-    public Task Publish(IDomainEvent e)
+    public Task Publish<TEvent>(TEvent e, CancellationToken cancellationToken) where TEvent : IDomainEvent
     {
         this.domainEvents.Add(e);
         return Task.CompletedTask;

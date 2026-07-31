@@ -1,5 +1,5 @@
 using Autofac;
-using MediatR;
+
 using MyObjects.Infrastructure;
 using Newtonsoft.Json;
 

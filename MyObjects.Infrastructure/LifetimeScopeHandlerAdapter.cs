@@ -1,23 +1,16 @@
 using Autofac;
-using MediatR;
+
 
 namespace MyObjects.Infrastructure;
 
-public class LifetimeScopeCommandHandlerAdapter<TRequest, TResult> : IRequestHandler<TRequest, TResult> where TRequest : IRequest<TResult>
+public class LifetimeScopeCommandHandlerDecorator<TCommand, TResult>(ILifetimeScope context, object commandHandlerKey) : ICommandHandler<TCommand, TResult>
+    where TCommand : ICommand<TResult>
 {
-    private readonly ILifetimeScope context;
-    private readonly IMediator mediator;
 
-    public LifetimeScopeCommandHandlerAdapter(ILifetimeScope context, IMediator mediator)
+    public async Task<TResult> Handle(TCommand request, CancellationToken cancellationToken)
     {
-        this.context = context;
-        this.mediator = mediator;
-    }
-            
-    public async Task<TResult> Handle(TRequest request, CancellationToken cancellationToken)
-    {
-        await using var scope = this.context.BeginLifetimeScope();
-        var commandHandler = scope.Resolve<ICommandHandler<TRequest, TResult>>();
+        await using var scope = context.BeginLifetimeScope();
+        var commandHandler = scope.ResolveKeyed<ICommandHandler<TCommand, TResult>>(commandHandlerKey);
         return await commandHandler.Handle(request, cancellationToken);
     }
 }

@@ -2,7 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Autofac;
-using MediatR;
+
 using Moq;
 using MyObjects.Infrastructure;
 using MyObjects.Testing.NHibernate;

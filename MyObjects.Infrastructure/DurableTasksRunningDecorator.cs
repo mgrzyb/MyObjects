@@ -1,9 +1,9 @@
-using MediatR;
+
 
 namespace MyObjects.Infrastructure;
 
 class DurableTasksRunningDecorator<TRequest, TResult> : ICommandHandler<TRequest, TResult>
-    where TRequest : IRequest<TResult>
+    where TRequest : ICommand<TResult>
 {
     private readonly DurableTaskQueueFactory taskQueueFactory;
     private readonly ICommandHandler<TRequest, TResult> innerHandler;

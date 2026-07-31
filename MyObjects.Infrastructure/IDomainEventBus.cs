@@ -1,23 +1,17 @@
-using MediatR;
+
+
+using Autofac;
 
 namespace MyObjects;
 
-public interface IDomainEventBus
+class DomainEventBus(IComponentContext scope) : IDomainEventBus
 {
-    Task Publish(IDomainEvent e);
-}
-
-class MediatorDomainEventBus : IDomainEventBus
-{
-    private readonly IMediator mediator;
-
-    public MediatorDomainEventBus(IMediator mediator)
+    public async Task Publish<TEvent>(TEvent e, CancellationToken cancellationToken) where TEvent : IDomainEvent
     {
-        this.mediator = mediator;
-    }
-
-    public async Task Publish(IDomainEvent e)
-    {
-        await this.mediator.Publish(e);
+        var handlers = scope.Resolve<IEnumerable<IDomainEventHandler<TEvent>>>();
+        foreach (var handler in handlers)
+        {
+            await handler.Handle(e, cancellationToken);
+        }
     }
 }

@@ -1,9 +1,9 @@
-﻿using MediatR;
+﻿
 
 namespace MyObjects.NHibernate
 {
     public class TransactionalCommandHandlerDecorator<TCommand, TResult> : ICommandHandler<TCommand, TResult>
-        where TCommand : IRequest<TResult>
+        where TCommand : ICommand<TResult>
     {
         private readonly ICommandHandler<TCommand, TResult> innerHandler;
         private readonly ITransactionRunner runner;

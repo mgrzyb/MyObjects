@@ -1,9 +1,8 @@
-﻿using MediatR;
-
+﻿
 namespace MyObjects
 {
     public class DomainEventEmittingCommandHandlerDecorator<TCommand, TResult> : ICommandHandler<TCommand, TResult>
-        where TCommand : IRequest<TResult>
+        where TCommand : ICommand<TResult>
     {
         private readonly ICommandHandler<TCommand, TResult> innerHandler;
         private readonly IDomainEventBus eventBus;

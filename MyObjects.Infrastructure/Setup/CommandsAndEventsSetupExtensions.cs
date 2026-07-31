@@ -1,7 +1,6 @@
 using Autofac;
 using Autofac.Core;
 using Autofac.Extras.AggregateService;
-using MediatR;
 using MyObjects.CRUD;
 
 namespace MyObjects.Infrastructure.Setup;
@@ -44,7 +43,7 @@ public static class CommandsAndEventsSetupExtensions
             .Where(t => t.IsClosedTypeOf(typeof(IDomainEventHandler<>)))
             .AsSelf()
             .As(type => type.GetInterfaces()
-                .Where(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(INotificationHandler<>))
+                .Where(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IDomainEventHandler<>))
                 .Select(i => new TypedService(i)));
 
         configure?.Invoke(new DomainEventHandlerRegistration(myObjectsRegistration.Builder));

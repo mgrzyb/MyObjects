@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Autofac;
 using Autofac.Features.Indexed;
 using Azure.Storage.Queues;
-using MediatR;
+
 using MyObjects.Infrastructure.Setup;
 using Newtonsoft.Json;
 
@@ -71,7 +71,7 @@ public static class CommandHandlerRegistrationExtensions
     }
 }
 
-class QueueFlushingDecorator<TCommand, TResult> : ICommandHandler<TCommand, TResult> where TCommand : IRequest<TResult>
+class QueueFlushingDecorator<TCommand, TResult> : ICommandHandler<TCommand, TResult> where TCommand : ICommand<TResult>
 {
     private readonly ICommandHandler<TCommand, TResult> innerHandler;
     private readonly IEnumerable<BatchingQueueDecorator> batchingQueues;
