@@ -1,27 +1,43 @@
 using System.Reflection;
 using Autofac;
-using MyObjects.Infrastructure;
+using Autofac.Extras.AggregateService;
+using MyObjects.Model;
 
-namespace MyObjects.Demo.Functions;
+namespace MyObjects.Infrastructure.Setup;
 
 public static class ContainerBuilderExtensions
 {
-    public static MyObjectsRegistration AddMyObjects(this ContainerBuilder builder, params Assembly[] assemblies)
+    public static MyObjectsRegistration AddMyObjects(this ContainerBuilder builder, Assembly[] userAssemblies, Action<MyObjectsRegistration, CommandHandlerBuilder, DomainEventHandlerBuilder> configure = null)
     {
-        builder.RegisterModule(new MyObjectsModule());
+        Assembly[] assemblies = [typeof(Entity).Assembly, typeof(CommandOutboxMessage).Assembly, ..userAssemblies];
+        
+        builder.RegisterDecorator<EventEmittingSessionDecorator, ISession>();
+        builder.RegisterGenericDecorator(typeof(EventEmittingSessionDecorator<>), typeof(ISession<>));
 
-        return new MyObjectsRegistration(builder, assemblies);
+        builder.RegisterAggregateService(typeof(CommandHandlerBase.IDependencies));
+        builder.RegisterAggregateService(typeof(DomainEventHandler.IDependencies));
+
+        var registration = new MyObjectsRegistration(builder, assemblies);
+        
+        var commandHandlerBuilder = CommandHandlerBuilder.Create(builder, assemblies);
+        var domainEventHandlerBuilder = DomainEventHandlerBuilder.Create(builder, assemblies);
+        
+        configure?.Invoke(registration, commandHandlerBuilder, domainEventHandlerBuilder);
+        
+        return registration;
     }
     
-    public static MyObjectsRegistration AddMyObjects(this ContainerBuilder builder, params Type[] entityTypes)
+    public static MyObjectsRegistration AddMyObjects(this ContainerBuilder builder, Assembly[] userAssemblies, Type[] entityTypes, Action<MyObjectsRegistration, CommandHandlerBuilder, DomainEventHandlerBuilder> configure = null)
     {
-        builder.RegisterModule(new MyObjectsModule());
-
-        var r = new MyObjectsRegistration(builder, []);
-        foreach (var entityType in entityTypes)
+        var r = builder.AddMyObjects(userAssemblies, (registration, commandHandlers, eventHandlers) =>
         {
-            r.AddEntityType(entityType);
-        }
+            foreach (var entityType in entityTypes)
+            {
+                registration.AddEntityType(entityType);
+            }
+            
+            configure?.Invoke(registration, commandHandlers, eventHandlers);
+        });
 
         return r;
     }

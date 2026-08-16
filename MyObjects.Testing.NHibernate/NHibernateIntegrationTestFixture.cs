@@ -1,6 +1,8 @@
 using System.Reflection;
 using MyObjects.Infrastructure;
+using MyObjects.Infrastructure.Setup;
 using MyObjects.NHibernate;
+using MyObjects.NHibernate.Setup;
 
 namespace MyObjects.Testing.NHibernate;
 
@@ -17,8 +19,8 @@ public class NHibernateIntegrationTestFixture : IntegrationTestFixtureBase<globa
         this.config = config;
     }
     
-    protected override MyObjectsRegistration<global::NHibernate.ISession> SetupMyObjectsRegistration(MyObjectsRegistration registration)
+    protected override void ConfigureMyObjects(MyObjectsRegistration config)
     {
-        return registration.UseNHibernate(new TestPersistenceStrategy(), this.config);
+        config.UseNHibernate(new TestPersistenceStrategy(), this.config);
     }
 }

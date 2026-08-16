@@ -36,7 +36,7 @@ public class CommandHandlerRegistration
     public CommandHandlerRegistration RunDurableTasks()
     {
         this.Builder.RegisterGenericDecorator(
-            typeof(DurableTasksRunningDecorator<,>),
+            typeof(CommandOutboxDrainingDecorator<,>),
             typeof(ICommandHandler<,>));
         
         return this;

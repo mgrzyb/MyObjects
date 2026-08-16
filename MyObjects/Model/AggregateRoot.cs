@@ -28,7 +28,7 @@ namespace MyObjects
         {
             private readonly Queue<IDomainEvent> events = new Queue<IDomainEvent>();
 
-            public bool TryDequeue(out IDomainEvent? item)
+            public bool TryDequeue(out IDomainEvent item)
             {
                 return this.events.TryDequeue(out item);
             }

@@ -21,7 +21,6 @@ public class IntegrationTests : IntegrationTestFixture
         {
             builder.RegisterInstance(new Mock<INumberSequence>().Object).AsImplementedInterfaces();
             builder.RegisterType<EmailSender>().AsImplementedInterfaces();
-            builder.RegisterType<DurableEmailSender>().AsSelf();
         });
     }
 

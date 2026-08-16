@@ -17,6 +17,7 @@ using MyObjects.Identity;
 using MyObjects.Infrastructure;
 using MyObjects.Infrastructure.Setup;
 using MyObjects.NHibernate;
+using MyObjects.NHibernate.Setup;
 using MyObjects.Testing.NHibernate;
 
 [assembly: FunctionsStartup(typeof(Startup))]
@@ -47,38 +48,29 @@ public class Startup : FunctionsStartup
 
     private IContainer ConfigureContainer(ContainerBuilder builder)
     {
-        builder.AddMyObjects(typeof(Product).Assembly, typeof(UserIdentity).Assembly)
-            .UseDurableTasks()
-            .UseDomainEventBus()
-            .UseNHibernate(new TestPersistenceStrategy())
-            .AddCommandHandlers(c => c
-                .EmitDomainEvents()
-                .FlushQueues()
-                .RunInTransaction()
-                .RunDurableTasks()
-                .RunInLifetimeScope()
-                .Retry())
-            .AddDomainEventHandlers();
+        builder.AddMyObjects([typeof(Product).Assembly, typeof(UserIdentity).Assembly], (config, commandHandler, eventHandler) =>
+            {
+                config.UseCommandPipeline(commandHandler
+                    .EmitDomainEvents()
+                    .RunInTransaction()
+                    .DrainOutboxBlockingQueue(commandHandler
+                        .EmitDomainEvents()
+                        .RunInTransaction())
+                    .WithLifetimeScope("Command")
+                    .Retry());
+                config.UseCommandOutbox(commandHandler);
+                config.UseNHibernate(new TestPersistenceStrategy());
+            });
         
         builder.RegisterModule(new HttpFunctionsModule(typeof(Api.SalesOrderFunctions).Assembly));
         
         builder.RegisterType<NumberSequence>().AsImplementedInterfaces().SingleInstance();
 
-        builder.RegisterType<DurableTaskFunctions.ScheduleRetryWhenDurableTaskCreated>().AsImplementedInterfaces();
         builder.RegisterType<EmailSender>().AsImplementedInterfaces();
-        builder.RegisterType<DurableEmailSender>().AsSelf();
-        builder.RegisterType<DurableEmailSender.SendEmailHandler>().AsImplementedInterfaces();
         
         builder.Register(StorageQueueFactory("DurableTaskQueue", "durable-tasks")).Named<QueueClient>("durable-tasks");
         builder.Register(StorageQueueFactory("DomainEventsQueue", "domain-events")).Named<QueueClient>("domain-events");
 
-        builder.RegisterType<DurableStorageQueue>().WithParameter(new NamedParameter("queueName", "domain-events"))
-            .Named<IDurableQueue>("domain-events-queue");
-        builder.RegisterDecorator<IDurableQueue>(queue => new BatchingQueueDecorator(queue, 5), fromKey: "domain-events-queue")
-            .Named<IDurableQueue>("domain-events").As<BatchingQueueDecorator>();
-        
-        builder.RegisterType<DurableStorageQueue.Handler>().AsSelf();
-        
         builder.RegisterGeneric(typeof(StorageQueueAdapter<>))
             .WithParameter(ResolvedParameter.ForNamed<IDurableQueue>("domain-events"))
             .AsImplementedInterfaces();

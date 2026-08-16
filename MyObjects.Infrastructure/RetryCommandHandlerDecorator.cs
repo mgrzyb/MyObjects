@@ -13,7 +13,7 @@ public class RetryCommandHandlerDecorator<T, K>(ICommandHandler<T, K> inner) : I
         {
             return await inner.Handle(request, cancellationToken);
         }
-        catch
+        catch // TODO: Catch only transient/concurrency exceptions or delegate to retry strategy
         {
             Console.WriteLine("Retrying command: " + request);
             return await inner.Handle(request, cancellationToken);

@@ -3,7 +3,7 @@ using System.Threading.Tasks;
 
 namespace MyObjects;
 
-public interface ICommandSender
+public interface ICommandPipeline
 {
     Task<TResult> Send<TResult>(ICommand<TResult> cmd, CancellationToken cancellationToken);
     Task<TResult> Send<TResult>(ICommand<TResult> cmd)
@@ -12,6 +12,6 @@ public interface ICommandSender
     }
 }
 
-public interface IMediator : ICommandSender
+public interface IMediator : ICommandPipeline
 {
 }

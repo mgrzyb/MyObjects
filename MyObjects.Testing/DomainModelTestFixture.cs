@@ -4,8 +4,6 @@ using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using Autofac;
-
-using MyObjects.Demo.Functions;
 using MyObjects.Infrastructure;
 using MyObjects.Infrastructure.Setup;
 
@@ -36,23 +34,14 @@ public abstract class DomainModelTestFixture<TAdvancedSession> : ContainerBasedT
     
     protected override IContainer CreateContainer(ContainerBuilder builder)
     {
-        var myObjectsRegistration = this.entityTypes.Length > 0
-            ? builder.AddMyObjects(this.entityTypes)
-            : builder.AddMyObjects(this.assemblies);
-        
-        this.SetupMyObjectsRegistration(myObjectsRegistration)
-            .AddCommandHandlers(c => c
-                .EmitDomainEvents()
-                .RunInTransaction())
-            .AddDomainEventHandlers();
-
+        var myObjectsRegistration = builder.AddMyObjects(this.assemblies, this.entityTypes);
+        this.ConfigureMyObjects(myObjectsRegistration);
         this.domainEvents = new List<IDomainEvent>();
-        builder.RegisterInstance(this).As<IDomainEventBus>();
         
         return builder.Build();
     }
 
-    protected abstract MyObjectsRegistration<TAdvancedSession> SetupMyObjectsRegistration(
+    protected abstract void ConfigureMyObjects(
         MyObjectsRegistration registration);
     
     protected Task<K> Given<K>(Func<ISession<TAdvancedSession>, Task<K>> given)
@@ -67,27 +56,29 @@ public abstract class DomainModelTestFixture<TAdvancedSession> : ContainerBasedT
 
     protected Task<K> When<K>(Func<ISession<TAdvancedSession>, Task<K>> when)
     {
-        return this.RunInLifetimeScope(scope => this.runner.Run<K>(scope, when));
+        return this.RunInLifetimeScope(scope => this.runner.Run(scope, when));
     }
 
     protected Task<K> When<K>(Func<IComponentContext, ISession<TAdvancedSession>, Task<K>> when)
     {
-        return this.RunInLifetimeScope(scope => this.runner.Run<K>(scope, session => when(scope, session)));
+        return this.RunInLifetimeScope(scope => this.runner.Run(scope, session => when(scope, session)));
     }
 
     protected Task When(Command command)
     {
-        return this.RunInLifetimeScope(scope => scope.Resolve<IMediator>().Send(command));
+        return this.RunInLifetimeScope(scope => scope.Resolve<ICommandPipeline>().Send(command));
     }
 
     protected Task<TResponse> When<TResponse>(Command<TResponse> command)
     {
-        return this.RunInLifetimeScope(scope => scope.Resolve<IMediator>().Send(command));
+        return this.RunInLifetimeScope(scope => scope.Resolve<ICommandPipeline>().Send(command));
     }
 
     protected EventHandlerRunner<TEvent> When<TEvent>(Func<IReadonlySession, Task<TEvent>> e) where TEvent : IDomainEvent
     {
-        return new EventHandlerRunner<TEvent>(this, e);
+        return this.Context.Resolve<EventHandlerRunner<TEvent>>(
+            TypedParameter.From(this),
+            TypedParameter.From(e));
     }
 
     protected Task Then(Func<IReadonlySession<TAdvancedSession>, Task> then)
@@ -99,23 +90,15 @@ public abstract class DomainModelTestFixture<TAdvancedSession> : ContainerBasedT
         }));
     }
 
-    protected class EventHandlerRunner<TEvent> where TEvent : IDomainEvent
+    protected class EventHandlerRunner<TEvent>(DomainModelTestFixture<TAdvancedSession> fixture, Func<IReadonlySession, Task<TEvent>> eventFactory, EventHandlerRegistrationKey eventHandlerRegistrationKey)
+        where TEvent : IDomainEvent
     {
-        private readonly DomainModelTestFixture<TAdvancedSession> fixture;
-        private readonly Func<IReadonlySession, Task<TEvent>> e;
-
-        public EventHandlerRunner(DomainModelTestFixture<TAdvancedSession> fixture, Func<IReadonlySession, Task<TEvent>> e)
-        {
-            this.fixture = fixture;
-            this.e = e;
-        }
-
         public async Task IsHandledBy<THandler>() where THandler : IDomainEventHandler<TEvent>
         {
-            await this.fixture.When(async (c, s) =>
+            await fixture.When(async (c, s) =>
             {
-                var e = await this.e(s);
-                await c.Resolve<THandler>().Handle(e, CancellationToken.None);
+                var e = await eventFactory(s);
+                await c.ResolveKeyed<THandler>(eventHandlerRegistrationKey).Handle(e, CancellationToken.None);
                 return string.Empty;
             });
         }

@@ -1,6 +1,6 @@
 using System.Reflection;
-using MyObjects.Infrastructure;
-using MyObjects.NHibernate;
+using MyObjects.Infrastructure.Setup;
+using MyObjects.NHibernate.Setup;
 
 namespace MyObjects.Testing.NHibernate;
 
@@ -13,9 +13,9 @@ public class NHibernateDomainModelTestFixture : DomainModelTestFixture<global::N
     protected NHibernateDomainModelTestFixture(params Type[] entityTypes) : base(new NHibernateTestCodeRunner(), entityTypes) 
     {
     }
-    
-    protected override MyObjectsRegistration<global::NHibernate.ISession> SetupMyObjectsRegistration(MyObjectsRegistration registration)
+
+    protected override void ConfigureMyObjects(MyObjectsRegistration registration)
     {
-        return registration.UseNHibernate(new TestPersistenceStrategy());
+        registration.UseNHibernate(new TestPersistenceStrategy());
     }
 }

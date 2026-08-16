@@ -1,12 +1,8 @@
 using System;
-using System.Collections.Generic;
 using System.Reflection;
 using System.Threading.Tasks;
 using Autofac;
-using Autofac.Core;
-
-using MyObjects.Demo.Functions;
-using MyObjects.Infrastructure;
+using Microsoft.Extensions.Logging;
 using MyObjects.Infrastructure.Setup;
 
 namespace MyObjects.Testing;
@@ -25,22 +21,38 @@ public abstract class IntegrationTestFixtureBase<TAdvancedSession> : ContainerBa
 
     protected override IContainer CreateContainer(ContainerBuilder builder)
     {
-        this.SetupMyObjectsRegistration(builder.AddMyObjects(this.assemblies)
-                .UseDomainEventBus()
-                .UseDurableTasks())
-            .AddCommandHandlers<TAdvancedSession>(c => c
+        builder.AddMyObjects(this.assemblies, (config, commandHandler, eventHandlers) =>
+        {
+            config.UseCommandPipeline(commandHandler
                 .EmitDomainEvents()
                 .RunInTransaction()
-                .RunDurableTasks()
-                .RunInLifetimeScope()
-                .Retry())
-            .AddDomainEventHandlers();
+                .DrainOutboxBlockingQueue(commandHandler
+                    .EmitDomainEvents()
+                    .RunInTransaction()
+                    .WithLifetimeScope()
+                    .Retry())
+                .WithLifetimeScope()
+                .Retry());
+            config.UseDomainEventBus(eventHandlers);
+            config.UseCommandOutbox(commandHandler);
+            
+            this.ConfigureMyObjects(config);
+        });
+        
+        builder.RegisterInstance(LoggerFactory.Create(logging =>
+            {
+                logging.AddConsole();
+            }))
+            .As<ILoggerFactory>();
 
+        builder.RegisterGeneric(typeof(Logger<>))
+            .As(typeof(ILogger<>))
+            .SingleInstance();
+        
         return builder.Build();
     }
 
-    protected abstract MyObjectsRegistration<TAdvancedSession> SetupMyObjectsRegistration(
-        MyObjectsRegistration registration);
+    protected abstract void ConfigureMyObjects(MyObjectsRegistration config);
 
     protected Task When(Command command)
     {

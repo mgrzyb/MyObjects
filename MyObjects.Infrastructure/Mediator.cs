@@ -1,10 +1,9 @@
 using Autofac;
+using MyObjects.Infrastructure.Setup;
 
-using Module = Autofac.Module;
-
-namespace MyObjects
+namespace MyObjects.Infrastructure
 {
-    public class Mediator(IComponentContext scope, string pipelineName) : IMediator
+    public class Mediator(IComponentContext scope, CommandHandlerRegistrationKey commandHandlerKey) : IMediator
     {
         private readonly Dictionary<Type, object> typedHandlerCache = new Dictionary<Type, object>();
         
@@ -14,7 +13,7 @@ namespace MyObjects
                 cmd.GetType(), 
                 typeof(TResult));
         
-            var handler = scope.ResolveKeyed(pipelineName, handlerType);
+            var handler = scope.ResolveKeyed(commandHandlerKey, handlerType);
             if (handler == null)
                 throw new Exception($"Could not find handler for {cmd.GetType().Name}");
             
@@ -41,34 +40,6 @@ namespace MyObjects
             {
                 var typedHandler = (ICommandHandler<TCommand, TResponse>) handler;
                 return typedHandler.Handle((TCommand)command, cancellationToken);
-            }
-        }
-    }
-    
-    public class MyObjectsModule : Module
-    {
-        protected override void Load(ContainerBuilder builder)
-        {
-            builder.Register(c =>
-            {
-                var componentCtx = c.Resolve<IComponentContext>();
-                return new Mediator(componentCtx, "CommandHandler");
-            }).AsImplementedInterfaces().InstancePerLifetimeScope();
-
-            builder.RegisterDecorator<EventEmittingSessionDecorator, ISession>();
-            builder.RegisterGenericDecorator(typeof(EventEmittingSessionDecorator<>), typeof(ISession<>));
-        }
-        
-        class ServiceProviderAdapter(IComponentContext componentContext) : IServiceProvider
-        {
-            public object? GetService(Type serviceType)
-            {
-                if (componentContext.IsRegistered(serviceType))
-                {
-                    return componentContext.Resolve(serviceType);
-                }
-
-                return null;
             }
         }
     }

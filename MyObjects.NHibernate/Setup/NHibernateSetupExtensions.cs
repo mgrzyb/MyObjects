@@ -1,9 +1,9 @@
-using System.Data.Common;
 using Autofac;
-using MyObjects.Infrastructure;
+using Autofac.Extras.AggregateService;
+using MyObjects.Infrastructure.Setup;
 using NHibernate;
 
-namespace MyObjects.NHibernate;
+namespace MyObjects.NHibernate.Setup;
 
 public static class NHibernateSetupExtensions
 {
@@ -18,6 +18,9 @@ public static class NHibernateSetupExtensions
 
         var builder = myObjectsRegistration.Builder;
 
+        builder.RegisterAggregateService(typeof(CommandHandlerWithAdvancedSession<global::NHibernate.ISession>.IDependencies));
+        builder.RegisterAggregateService(typeof(DomainEventHandlerWithAdvancedSession<global::NHibernate.ISession>.IDependencies));
+        
         builder.Register(c =>
             {
                 foreach (var assembly in myObjectsRegistration.Assemblies)

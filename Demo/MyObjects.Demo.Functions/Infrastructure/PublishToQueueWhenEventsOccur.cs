@@ -1,15 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Autofac;
-using Autofac.Features.Indexed;
-using Azure.Storage.Queues;
-
 using MyObjects.Infrastructure.Setup;
-using Newtonsoft.Json;
 
 namespace MyObjects.Demo.Functions.Infrastructure;
 
@@ -122,39 +117,6 @@ class BatchingQueueDecorator : IDurableQueue
                 batch.Add(m);
             }
             await this.innerQueue.SendMessage(batch.ToArray());
-        }
-    }
-}
-
-class DurableStorageQueue : IDurableQueue
-{
-    private readonly string queueName;
-    private readonly IDurableTaskQueue<(string, string)> durableTaskQueue;
-
-    public DurableStorageQueue(IDurableTaskQueue<(string, string)> durableTaskQueue, string queueName)
-    {
-        this.queueName = queueName;
-        this.durableTaskQueue = durableTaskQueue;
-    }
-
-    public Task SendMessage(object body)
-    {
-        var messageBody = Convert.ToBase64String(Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(body)));
-        return this.durableTaskQueue.Enqueue<Handler>((this.queueName, messageBody));
-    }
-
-    public class Handler : IDurableTaskHandler<(string, string)>
-    {
-        private readonly IIndex<string, QueueClient> queues;
-
-        public Handler(IIndex<string, QueueClient> queues)
-        {
-            this.queues = queues;
-        }
-
-        public Task Run((string, string) args)
-        {
-            return this.queues[args.Item1].SendMessageAsync(args.Item2);
         }
     }
 }
