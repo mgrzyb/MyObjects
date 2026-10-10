@@ -42,13 +42,14 @@ namespace MyObjects.NHibernate
             
             modelMapper.BeforeMapClass += (inspector, type, customizer) =>
             {
+                customizer.Lazy(type.IsAssignableTo(typeof(ILazyLoadedEntity)));
                 customizer.Table($"`{type.Name}`");
-
                 customizer.Id(mapper =>
-                {
-                    mapper.Generator(Generators.Identity);
-                    mapper.Access(Accessor.Field);
-                });
+                    {
+                        mapper.Generator(Generators.Identity);
+                        mapper.Access(Accessor.Field);
+                        mapper.Type(typeof(ReferenceUserType<>).MakeGenericType(type), null);
+                    });
 
                 customizer.Version(type.GetProperty(nameof(Entity.Version)), mapper => { });
                 if (inspector.IsTablePerClassHierarchy(type))
@@ -111,8 +112,12 @@ namespace MyObjects.NHibernate
             {
                 CustomizeAccess(member, customizer);
 
-                customizer.Column(member.ToColumnName());
+                var columnName = member.ToColumnName().EndsWith("Ref")
+                    ? member.ToColumnName().Replace("Ref", "Id")
+                    : member.ToColumnName();
                 
+                customizer.Column(columnName);
+
                 var memberType = member.LocalMember.GetPropertyOrFieldType();
                 var uniqueAttribute = member.LocalMember.GetCustomAttribute<UniqueAttribute>();
                 if (uniqueAttribute != null)
@@ -131,7 +136,7 @@ namespace MyObjects.NHibernate
                 if (indexAttribute != null)
                 {
                     customizer.Index(
-                        $"IDX_{member.GetContainerEntity(inspector).Name.ToUpper()}_{member.ToColumnName().ToUpper()}");
+                        $"IDX_{member.GetContainerEntity(inspector).Name.ToUpper()}_{columnName.ToUpper()}");
                 }
 
                 if (this.userTypes.TryGetValue(memberType, out var userType))
@@ -186,7 +191,15 @@ namespace MyObjects.NHibernate
             
             modelMapper.IsVersion((property, b) => property.Name == nameof(Entity.Version));
             modelMapper.IsProperty((info, declared) => declared || this.userTypes.ContainsKey(info.GetPropertyOrFieldType()));
-            modelMapper.IsPersistentProperty((info, declared) => declared || (info is PropertyInfo p && p.GetCustomAttribute<TransientAttribute>() == null));
+            modelMapper.IsPersistentProperty((info, declared) => declared || (info is PropertyInfo p && p.GetCustomAttribute<TransientAttribute>() == null && p.Name != "Ref"));
+            modelMapper.IsManyToOne((memberInfo, declared) =>
+            {
+                if (declared)
+                    return true;
+
+                var propertyType = memberInfo.GetPropertyOrFieldType();
+                return typeof(Entity).IsAssignableFrom(propertyType);
+            });
             modelMapper.IsOneToMany((memberInfo, declared) =>
             {
                 if (declared)
@@ -312,8 +325,7 @@ namespace MyObjects.NHibernate
             }
             else
             {
-                if (collectionType.IsEnumerable(out var elementType) &&
-                    typeof(Entity).IsAssignableFrom(elementType))
+                if (collectionType.IsEnumerable(out var elementType) && typeof(Entity).IsAssignableFrom(elementType))
                 {
                     var parentRef = elementType
                         .GetProperties()
@@ -330,9 +342,11 @@ namespace MyObjects.NHibernate
                         customizer.Key(o => o.Column($"{parentRef.Name}Id"));
                         customizer.Inverse(true);
                     }
+                    
+                    if (!typeof(AggregateRoot).IsAssignableFrom(elementType)) 
+                        customizer.Cascade(Cascade.All.Include(Cascade.DeleteOrphans));
                 }
 
-                customizer.Cascade(Cascade.All.Include(Cascade.DeleteOrphans));
             }
         }
     }

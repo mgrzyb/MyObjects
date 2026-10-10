@@ -21,7 +21,7 @@ namespace MyObjects
         private int id;
         public int Id
         {
-            get => this.Entity != null ? this.Entity.Id : this.id;
+            get => this.Entity != null ? this.Entity.Id.Id : this.id;
             protected init { this.id = value; }
         }
         
@@ -40,8 +40,8 @@ namespace MyObjects
 
         public ReferenceBase(TEntity entity)
         {
-            if (global::MyObjects.Entity.IsIdValid(entity.Id))
-                this.id = entity.Id;
+            if (entity.Id != null)
+                this.id = entity.Id.Id;
             else
                 this.Entity = entity;
         }
@@ -126,9 +126,6 @@ namespace MyObjects
             return $"{EntityType.Name}:{this.Id}";
         }
         
-        public static Expression<Func<TEntity, Reference<TEntity>>> FromEntity = (entity) =>
-            new Reference<TEntity> {Id = entity.Id};
-
         public VersionedReference<TEntity> WithVersion(int version)
         {
             return this.Entity != null ? new VersionedReference<TEntity>(this.Entity) : new VersionedReference<TEntity>(this.Id, version);

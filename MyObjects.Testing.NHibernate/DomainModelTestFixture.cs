@@ -10,6 +10,10 @@ public class NHibernateDomainModelTestFixture : DomainModelTestFixture<global::N
     {
     }
 
+    protected NHibernateDomainModelTestFixture(params Type[] entityTypes) : base(new NHibernateTestCodeRunner(), entityTypes) 
+    {
+    }
+    
     protected override MyObjectsRegistration<global::NHibernate.ISession> SetupMyObjectsRegistration(MyObjectsRegistration registration)
     {
         return registration.UseNHibernate(new TestPersistenceStrategy());

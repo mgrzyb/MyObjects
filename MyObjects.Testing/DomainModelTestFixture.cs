@@ -17,18 +17,31 @@ public abstract class DomainModelTestFixture<TAdvancedSession> : ContainerBasedT
     private IList<IDomainEvent> domainEvents;
     protected IEnumerable<IDomainEvent> DomainEvents => this.domainEvents;
 
+    private readonly Type[] entityTypes;
     private readonly Assembly[] assemblies;
     private readonly ITestCodeRunner<TAdvancedSession> runner;
-    
+
     protected DomainModelTestFixture(ITestCodeRunner<TAdvancedSession> runner, params Assembly[] assemblies)
     {
         this.runner = runner;
         this.assemblies = assemblies;
+        this.entityTypes = [];
     }
 
+    protected DomainModelTestFixture(ITestCodeRunner<TAdvancedSession> runner, params Type[] entityTypes)
+    {
+        this.runner = runner;
+        this.assemblies = [];
+        this.entityTypes = entityTypes;
+    }
+    
     protected override IContainer CreateContainer(ContainerBuilder builder)
     {
-        this.SetupMyObjectsRegistration(builder.AddMyObjects(this.assemblies))
+        var myObjectsRegistration = this.entityTypes.Length > 0
+            ? builder.AddMyObjects(this.entityTypes)
+            : builder.AddMyObjects(this.assemblies);
+        
+        this.SetupMyObjectsRegistration(myObjectsRegistration)
             .AddCommandHandlers(c => c
                 .EmitDomainEvents()
                 .RunInTransaction())

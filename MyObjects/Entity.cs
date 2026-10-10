@@ -1,28 +1,18 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations;
-using System.Linq;
-using System.Reflection;
-using MyObjects;
 
 namespace MyObjects
 {
     public interface IEntity
     {
-        int Id { get; }
+        IReference Id { get; }
         int Version { get; }
         Type GetEntityType();
     }
     
     public abstract class Entity : IEntity
     {
-        public static bool IsIdValid(int id)
-        {
-            return id > 0;
-        }
-        
-        private readonly int id = -1;
-        public virtual int Id => this.id;
+        private readonly IReference id = null;
+        public virtual IReference Id => this.id;
 
         public virtual int Version { get; protected set; }
 

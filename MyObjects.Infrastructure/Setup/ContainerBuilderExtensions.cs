@@ -12,4 +12,18 @@ public static class ContainerBuilderExtensions
 
         return new MyObjectsRegistration(builder, assemblies);
     }
+    
+    public static MyObjectsRegistration AddMyObjects(this ContainerBuilder builder, params Type[] entityTypes)
+    {
+        builder.RegisterModule(new MyObjectsModule());
+
+        var r = new MyObjectsRegistration(builder, []);
+        foreach (var entityType in entityTypes)
+        {
+            r.AddEntityType(entityType);
+        }
+
+        return r;
+    }
+    
 }

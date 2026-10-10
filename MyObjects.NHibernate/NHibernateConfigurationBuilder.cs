@@ -2,7 +2,9 @@ using System.Reflection;
 using NHibernate.Cfg;
 using NHibernate.Cfg.MappingSchema;
 using NHibernate.Event;
+using NHibernate.Mapping;
 using NHibernate.Mapping.ByCode;
+using NHibernate.Type;
 
 namespace MyObjects.NHibernate
 {
@@ -61,7 +63,28 @@ namespace MyObjects.NHibernate
             cfg.AppendListeners(ListenerType.Load, new [] { new WarnAboutSyncInitializationListener() });
             cfg.AddMapping(this.BuildModelMapping());
             this.persistenceStrategy.ApplyTo(cfg);
+            CreateForeignKeysForReferenceProperties(cfg);
             return cfg;
+        }
+
+        private static void CreateForeignKeysForReferenceProperties(Configuration cfg)
+        {
+            foreach (var classMapping in cfg.ClassMappings)
+            {
+                foreach(var property in classMapping.PropertyIterator)
+                {
+                    if (property.Type is CustomType { UserType: IReferenceUserType referenceUserType })
+                    {
+                        var referenced = cfg.GetClassMapping(referenceUserType.ReferencedEntityType);
+
+                        classMapping.Table.CreateForeignKey(
+                            $"FK_{classMapping.Table.Name}_{property.ColumnIterator.OfType<Column>().First().Name}_{referenced.Table.Name}",
+                            property.ColumnIterator.OfType<Column>(),
+                            referenced.EntityName,
+                            referenced.IdentifierProperty.ColumnIterator.OfType<Column>());
+                    }
+                }
+            }
         }
 
         private HbmMapping BuildModelMapping()
@@ -86,6 +109,11 @@ namespace MyObjects.NHibernate
                     .ForEach(t => entityTypes.Add(t));
             }
 
+            foreach (var r in entityTypes.Where(t => typeof(AggregateRoot).IsAssignableFrom(t)))
+            {
+                this.modelMappingConventions.AddUserType(typeof(Reference<>).MakeGenericType(r), typeof(ReferenceUserType<>).MakeGenericType(r));
+            }
+            
             var opaqueStringTypes = this.modelAssemblies
                 .SelectMany(a => a.GetTypes())
                 .Where(t => typeof(IOpaqueString<>).MakeGenericType(t).IsAssignableFrom(t))
@@ -109,7 +137,6 @@ namespace MyObjects.NHibernate
             this.persistenceStrategy.ApplyTo(modelMapper);
 
             var mapping = modelMapper.CompileMappingFor(entityTypes);
-            
             return mapping;
         }
     }

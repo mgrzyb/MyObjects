@@ -1,5 +1,6 @@
 // ReSharper disable ArrangeThisQualifier
 using System.Threading.Tasks;
+using MyObjects.NHibernate;
 using MyObjects.Testing.NHibernate;
 using NHibernate.Proxy;
 using NUnit.Framework;
@@ -8,7 +9,7 @@ namespace MyObjects.Tests
 {
     public class EntityTests : NHibernateDomainModelTestFixture
     {
-        public EntityTests() : base(typeof(EntityTests).Assembly)
+        public EntityTests() : base(typeof(A))
         {
         }
 
@@ -19,7 +20,7 @@ namespace MyObjects.Tests
             
             await Then(async session =>
             {
-                var p = session.Advanced.Load<A>(aRef.Id);
+                var p = session.Advanced.Load<A>(aRef);
                 var a = (A) session.Advanced.GetSessionImplementation().PersistenceContext.Unproxy(await session.Resolve(aRef));
                 
                 using (Assert.EnterMultipleScope())
@@ -57,7 +58,7 @@ namespace MyObjects.Tests
             }));
         }
 
-        public class A : AggregateRoot
+        public class A : AggregateRoot, ILazyLoadedEntity
         {
             public virtual string Foo { get; set; }
         }
