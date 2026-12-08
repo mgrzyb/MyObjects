@@ -38,9 +38,15 @@ namespace MyObjects
             this.id = id;
         }
 
-        public ReferenceBase(TEntity entity)
+        public ReferenceBase(TEntity entity) : this(entity, keepEntity: false)
         {
-            if (entity.Id != null)
+        }
+
+        /// <param name="keepEntity">Keep the entity even when it is already saved, so that properties changed
+        /// on flush (e.g. version) are read from it.</param>
+        protected ReferenceBase(TEntity entity, bool keepEntity)
+        {
+            if (entity.Id != null && !keepEntity)
                 this.id = entity.Id.Id;
             else
                 this.Entity = entity;
@@ -150,7 +156,7 @@ namespace MyObjects
 
         public Reference<TEntity> WithoutVersion => this.Entity != null ? new Reference<TEntity>(this.Entity) : new Reference<TEntity>(this.Id);
 
-        public VersionedReference(TEntity entity) : base(entity)
+        public VersionedReference(TEntity entity) : base(entity, keepEntity: true)
         {
         }
 

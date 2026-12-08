@@ -1,12 +1,13 @@
+using System;
+
 namespace MyObjects;
 
-public interface IOpaqueString<T>
+public interface IOpaqueString<T> : IOpaqueValue<T, string>
 {
-    static abstract bool TryParseFromString(string? s, out T value);
-    string AsString();
+    static abstract int MaxLength { get; }
 }
 
-public abstract class OpaqueString<T>(string value)
+public abstract class OpaqueStringBase<T>(string value)
 {
     private readonly string value = value;
 
@@ -15,12 +16,12 @@ public abstract class OpaqueString<T>(string value)
         return this.value;
     }
 
-    public string AsString()
+    public string AsRawValue()
     {
         return this.value;
     }
 
-    protected bool Equals(OpaqueString<T> other)
+    protected bool Equals(OpaqueStringBase<T> other)
     {
         return this.value == other.value;
     }
@@ -30,7 +31,7 @@ public abstract class OpaqueString<T>(string value)
         if (obj is null) return false;
         if (ReferenceEquals(this, obj)) return true;
         if (obj.GetType() != this.GetType()) return false;
-        return this.Equals((OpaqueString<T>)obj);
+        return this.Equals((OpaqueStringBase<T>)obj);
     }
 
     public override int GetHashCode()
@@ -38,9 +39,9 @@ public abstract class OpaqueString<T>(string value)
         return this.value.GetHashCode();
     }
     
-    public static implicit operator string(OpaqueString<T> opaqueString)
+    public static implicit operator string(OpaqueStringBase<T> opaqueString)
     {
-        return opaqueString.AsString();
+        return opaqueString.AsRawValue();
     }
     
 }

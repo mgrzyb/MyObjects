@@ -2,16 +2,20 @@ using System;
 
 namespace MyObjects.Demo.Model;
 
-public class EmailAddress : OpaqueString<EmailAddress>, IOpaqueString<EmailAddress>
+public class EmailAddress : OpaqueStringBase<EmailAddress>, IOpaqueString<EmailAddress>
 {
+    public static int MaxLength => 255;
+
     private static readonly EmailAddress Invalid = new EmailAddress("invalid");
 
     public static EmailAddress ParseOrThrow(string s)
     {
-        return TryParseFromString(s, out var emailAddress) ? emailAddress : throw new FormatException($"Invalid email address: {s}");
+        return TryCreateFromRawValue(s, out var emailAddress)
+            ? emailAddress
+            : throw new FormatException($"Invalid email address: {s}");
     }
 
-    public static bool TryParseFromString(string? s, out EmailAddress emailAddress)
+    public static bool TryCreateFromRawValue(string? s, out EmailAddress emailAddress)
     {
         if (string.IsNullOrWhiteSpace(s))
         {
@@ -19,13 +23,15 @@ public class EmailAddress : OpaqueString<EmailAddress>, IOpaqueString<EmailAddre
             return false;
         }
 
-        if (!s.Contains("@"))
+        s = s.Trim();
+
+        if (s.Length > MaxLength || !s.Contains('@'))
         {
             emailAddress = Invalid;
             return false;
         }
-        
-        emailAddress = new EmailAddress(s.Trim());
+
+        emailAddress = new EmailAddress(s);
         return true;
     }
 

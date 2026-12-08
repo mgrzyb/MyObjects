@@ -6,6 +6,7 @@ using System.Text;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
+using MyObjects.Demo.Model;
 using MyObjects.Demo.Model.Identity.Commands;
 using MyObjects.Functions;
 using MyObjects.Identity;
@@ -22,7 +23,7 @@ public partial class UserFunctions : HttpFunctions
     [Route("api/users")]
     public async Task<OneOf<HttpOk<string>, HttpUnauthorized>> Register(UsernameAndPasswordCredentials body)
     {
-        var createUserResult = await this.Mediator.Send(new CreateUser(body));
+        var createUserResult = await this.Mediator.Send(new CreateUser(body, EmailAddress.ParseOrThrow(body.Username)));
 
         return createUserResult.Switch<OneOf<HttpOk<string>, HttpUnauthorized>>(
             userRef =>

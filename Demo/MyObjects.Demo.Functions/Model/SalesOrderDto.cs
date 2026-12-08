@@ -1,46 +1,33 @@
 using System.Collections.Generic;
 using System.Linq;
-using AutoMapper;
+using System.Threading.Tasks;
 using MyObjects.Demo.Model.Orders;
 using MyObjects.Demo.Model.Orders.Commands;
-using MyObjects.Demo.Model.Products;
+using NHibernate.Linq;
 
 namespace MyObjects.Demo.Functions.Model;
 
-public partial class ProductFooDto : IDtoFor<Product>
+[DtoExclude<EntityAuditProperties>]
+public partial class SalesOrderDto : IEgressDtoFor<SalesOrder>
 {
-}
-
-public class SalesOrderDataDto<TLine>
-{
-    public IEnumerable<TLine> Lines { get; set; }
-}
-
-public class SalesOrderDto : SalesOrderDataDto<SalesOrderLineDto>
-{
-    public string Number { get; set; }
-    public int Id { get; set; }
-}
-
-public class SalesOrderLineDto
-{
-    public int ProductId { get; set; }
-    public decimal Quantity { get; set; }
-    public decimal Price { get; set; }
-}
-
-public class CreateSalesOrderDto : SalesOrderDataDto<SalesOrderLineDto>
-{
-}
-
-public class SalesOrderProfile : Profile
-{
-    public SalesOrderProfile()
+    public static async Task<SalesOrderDto> From(SalesOrder order)
     {
-        this.CreateMap<SalesOrder, SalesOrderDto>();
-        this.CreateMap<SalesOrderLine, SalesOrderLineDto>();
-
-        this.CreateMap<CreateSalesOrderDto, CreateSalesOrder>()
-            .ForMember(order => order.Lines, _ => _.MapFrom((dto, _, _) => dto.Lines.Select(l => (new Reference<Product>(l.ProductId), l.Price, l.Quantity))));
+        return new SalesOrderDto(order)
+        {
+            Lines = await order.Lines.Initialized(lines => lines.Select(l => new SalesOrderLineDto(l)))
+        };
     }
+    
+    public IEnumerable<SalesOrderLineDto> Lines { get; init; }
+}
+
+[DtoExclude<EntityAuditProperties>]
+[DtoExclude<EntityIdentityProperties>]
+public partial class SalesOrderLineDto : IEgressDtoFor<SalesOrderLine>
+{
+}
+
+public partial class CreateSalesOrderDto : IIngressDtoFor<CreateSalesOrder>
+{
+    public IEnumerable<SalesOrderLineDto> Lines { get; init; }
 }

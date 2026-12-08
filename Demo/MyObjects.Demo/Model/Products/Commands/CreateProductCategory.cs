@@ -6,20 +6,10 @@ namespace MyObjects.Demo.Model.Products.Commands;
 
 public partial class CreateProductCategory : Command<Reference<ProductCategory>>
 {
-    public string Name { get; }
-    public int ExternalId { get; }
-    public Reference<ProductCategory>? ParentRef { get; }
+    public string Name { get; init; }
+    public int ExternalId { get; init; }
+    public Reference<ProductCategory>? ParentRef { get; init; }
 
-    public CreateProductCategory(string name)
-    {
-        Name = name;
-    }
-
-    public CreateProductCategory(string name, Reference<ProductCategory>? parentRef)
-    {
-        Name = name;
-        ParentRef = parentRef;
-    }
 
     public class Handler : CommandHandler<CreateProductCategory, Reference<ProductCategory>>
     {

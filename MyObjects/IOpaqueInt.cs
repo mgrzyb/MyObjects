@@ -1,12 +1,12 @@
+using System;
+
 namespace MyObjects;
 
-public interface IOpaqueInt<T>
+public interface IOpaqueInt<T> : IOpaqueValue<T, int?>
 {
-    static abstract bool TryCreateFromInt(int? s, out T value);
-    int AsInt();
 }
 
-public abstract class OpaqueInt<T>(int value)
+public abstract class OpaqueIntBase<T>(int value)
 {
     private readonly int value = value;
 
@@ -15,12 +15,12 @@ public abstract class OpaqueInt<T>(int value)
         return this.value.ToString();
     }
 
-    public int AsInt()
+    public int? AsRawValue()
     {
         return this.value;
     }
 
-    protected bool Equals(OpaqueInt<T> other)
+    protected bool Equals(OpaqueIntBase<T> other)
     {
         return this.value == other.value;
     }
@@ -30,7 +30,7 @@ public abstract class OpaqueInt<T>(int value)
         if (obj is null) return false;
         if (ReferenceEquals(this, obj)) return true;
         if (obj.GetType() != this.GetType()) return false;
-        return this.Equals((OpaqueInt<T>)obj);
+        return this.Equals((OpaqueIntBase<T>)obj);
     }
 
     public override int GetHashCode()

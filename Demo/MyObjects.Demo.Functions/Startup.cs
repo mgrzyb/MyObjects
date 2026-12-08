@@ -2,7 +2,6 @@ using System;
 using Autofac;
 using Autofac.Core;
 using Autofac.Extensions.DependencyInjection.AzureFunctions;
-using AutoMapper;
 using Azure.Storage.Queues;
 using Microsoft.Azure.Functions.Extensions.DependencyInjection;
 using Microsoft.Extensions.Configuration;
@@ -80,13 +79,6 @@ public class Startup : FunctionsStartup
         
         builder.RegisterType<DurableStorageQueue.Handler>().AsSelf();
         
-        builder.Register(context => new Mapper(new MapperConfiguration(config =>
-        {
-            config.AddMaps(typeof(SalesOrderProfile).Assembly);
-        }), context.Resolve)).SingleInstance();
-
-        builder.RegisterGeneric(typeof(ProjectedQuery<,>)).AsSelf();
-
         builder.RegisterGeneric(typeof(StorageQueueAdapter<>))
             .WithParameter(ResolvedParameter.ForNamed<IDurableQueue>("domain-events"))
             .AsImplementedInterfaces();

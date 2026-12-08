@@ -1,40 +1,51 @@
 using System.Collections.Generic;
 using System.Linq;
-using AutoMapper;
+using System.Threading.Tasks;
 using MyObjects.Demo.Model.Products;
 using MyObjects.Demo.Model.Products.Commands;
+using NHibernate.Linq;
 
 namespace MyObjects.Demo.Functions.Model;
 
+[DtoExclude<EntityAuditProperties>]
 public partial class ProductCategoryProjectionDto : IEgressDtoFor<ProductCategory>
 {
-    public int Id { get; set; }
-    public int ParentId { get; set; }
+    public static async Task<ProductCategoryProjectionDto> From(ProductCategory category)
+    {
+        return new ProductCategoryProjectionDto(category)
+        {
+            Children = await category.Children.Initialized(children => children.Select(c => new ProductCategoryProjectionDto(c)))
+        };
+    }
+    
     public IEnumerable<ProductCategoryProjectionDto> Children { get; set; }
 }
 
-public partial class ProductCategoryDto : IDtoFor<ProductCategory>
+[DtoExclude<EntityAuditProperties>]
+public partial class ProductCategoryDto : IEgressDtoFor<ProductCategory>
 {
-    public VersionedReferenceDto<ProductCategory> Ref { get; set; }
-    public int ParentId { get; set; }
-    public IEnumerable<int> Children { get; set; }
-}
-
-public partial class CreateProductCategoryDto : IEgressDtoFor<ProductCategory>
-{
-}
-
-public class ProductCategoryProfile : Profile
-{
-    public ProductCategoryProfile()
+    public static async Task<ProductCategoryDto> From(ProductCategory category)
     {
-        this.CreateMap<ProductCategory, ProductCategoryProjectionDto>();
-        
-        this.CreateMap<ProductCategory, ProductCategoryDto>()
-            .ForMember(dto => dto.Ref, _=>_.MapFrom(c => c.GetVersionedReference().ToDto()))
-            .ForMember(dto => dto.Children, _=>_.MapFrom(c => c.Children.Select(c => c.Id)));
-
-        this.CreateMap<CreateProductCategoryDto, CreateProductCategory>()
-            .ConstructUsing(dto => new CreateProductCategory(dto.Name));
+        return new ProductCategoryDto(category)
+        {
+            Ref = category.GetVersionedReference().ToDto(),
+            Children = await category.Children.Initialized(children => children.GetReferences())
+        };
     }
+
+    public static async IAsyncEnumerable<ProductCategoryDto> From(IQueryable<ProductCategory> categories)
+    {
+        foreach (var category in await categories.ToListAsync())
+        {
+            yield return await From(category);
+        }
+    }
+
+    public required VersionedReferenceDto<ProductCategory> Ref { get; init; }
+    public required IEnumerable<Reference<ProductCategory>> Children { get; init; }
+
+}
+
+public partial class CreateProductCategoryDto : IIngressDtoFor<CreateProductCategory>
+{
 }

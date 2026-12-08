@@ -2,7 +2,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
+using MyObjects.CRUD;
 using MyObjects.Demo.Functions.Model;
+using MyObjects.Demo.Model;
 using MyObjects.Demo.Model.Products;
 using MyObjects.Demo.Model.Products.Commands;
 using MyObjects.Functions;
@@ -37,7 +39,7 @@ public partial class FriscoProductFunctions : HttpFunctions
 
         var categories = await this.Session.Query<ProductCategory>()
             .Where(c => rootCategoryExternalIds.Contains(c.ExternalId.Value))
-            .Select(c => new {c.ExternalId, c.Id})
+            .Select(c => new {c.ExternalId, Ref = c.Id})
             .ToListAsync();
         
         foreach (var p in body.Select(p => p.Product).Where(p => existingProducts.Contains(p.Id) == false))
@@ -45,9 +47,9 @@ public partial class FriscoProductFunctions : HttpFunctions
             var categoryReferences = p.Categories.Join(categories, 
                 c => c.CategoryId, 
                 c=>c.ExternalId, 
-                (_,c) => new Reference<ProductCategory>(c.Id));
+                (_,c) => new Reference<ProductCategory>(c.Ref.Id));
             
-            await this.Mediator.Send(new CreateProduct(p.Name.Pl, categoryReferences) { ExternalId = p.Id });
+            await this.Mediator.Send(new Create<Product>(new ProductDraft { Name = ProductName.ParseOrThrow(p.Name.Pl), Categories = categoryReferences, ExternalId = p.Id }));
         }
         
         return Http.NoContent();

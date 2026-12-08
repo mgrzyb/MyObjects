@@ -10,7 +10,7 @@ internal class OpaqueIntUserType<T>() : UserType<T>(SqlTypeFactory.Int32) where 
     public override object NullSafeGet(DbDataReader rs, string[] names, ISessionImplementor session, object owner)
     {
         var s = NHibernateUtil.Int32.NullSafeGet(rs, names[0], session) as int?;
-        return T.TryCreateFromInt(s, out var result) ? result : null;
+        return T.TryCreateFromRawValue(s, out var result) ? result : null;
     }
 
     public override void NullSafeSet(DbCommand cmd, object value, int index, ISessionImplementor session)
@@ -22,7 +22,7 @@ internal class OpaqueIntUserType<T>() : UserType<T>(SqlTypeFactory.Int32) where 
         else
         {
             var t = (T) value;
-            cmd.Parameters[index].Value = t.AsInt();
+            cmd.Parameters[index].Value = t.AsRawValue();
         }        
     }
 
@@ -30,7 +30,7 @@ internal class OpaqueIntUserType<T>() : UserType<T>(SqlTypeFactory.Int32) where 
     {
         if (value == null)
             return null;
-        return T.TryCreateFromInt(((T)value).AsInt(), out var result) ? result : null;
+        return T.TryCreateFromRawValue(((T)value).AsRawValue(), out var result) ? result : null;
     }
 
     public override bool IsMutable => false;

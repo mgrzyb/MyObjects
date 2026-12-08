@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
+using MyObjects.Demo.Model;
 using MyObjects.Demo.Model.Orders;
 using MyObjects.Demo.Model.Orders.Commands;
 using MyObjects.Demo.Model.Products;
@@ -21,8 +22,8 @@ namespace MyObjects.Demo.UnitTests
         {
             var (aRef, bRef) = await Given(async s =>
             {
-                var productA = new Product("Foo1");
-                var productB = new Product("Foo2");
+                var productA = new Product(ProductName.ParseOrThrow("Foo1"));
+                var productB = new Product(ProductName.ParseOrThrow("Foo2"));
                 return (await s.Save(productB), await s.Save(productA));
             });
 
@@ -85,9 +86,9 @@ namespace MyObjects.Demo.UnitTests
         {
             var orderRef = await Given(async s =>
             {
-                var productA = new Product("Foo1");
+                var productA = new Product(ProductName.ParseOrThrow("Foo1"));
                 await s.Save(productA);
-                var productB = new Product("Foo2");
+                var productB = new Product(ProductName.ParseOrThrow("Foo2"));
                 await s.Save(productB);
                 var order = new SalesOrder("123");
                 await order.AddLine(productA, 100);

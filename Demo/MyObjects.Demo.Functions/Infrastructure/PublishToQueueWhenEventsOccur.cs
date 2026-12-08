@@ -6,7 +6,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Autofac;
 using Autofac.Features.Indexed;
-using AutoMapper;
 using Azure.Storage.Queues;
 using MediatR;
 using MyObjects.Infrastructure.Setup;
@@ -45,16 +44,13 @@ internal interface IDomainEventMessageMapper<in TSource> where TSource : IDomain
 
 class AutoDomainEventMessageMapper<TSource> : IDomainEventMessageMapper<TSource> where TSource : IDomainEvent
 {
-    private readonly Mapper mapper;
-
-    public AutoDomainEventMessageMapper(Mapper mapper)
+    public AutoDomainEventMessageMapper()
     {
-        this.mapper = mapper;
     }
 
     public DomainEventMessageDto Map(TSource source)
     {
-        return this.mapper.Map<DomainEventMessageDto>(source);
+        throw new NotImplementedException();    // TODO
     }
 }
 

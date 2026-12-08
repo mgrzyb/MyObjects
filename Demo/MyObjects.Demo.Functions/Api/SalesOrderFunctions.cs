@@ -1,50 +1,41 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using AutoMapper;
 using Microsoft.AspNetCore.Mvc;
-using MyObjects.Demo.Functions.GraphQL;
 using MyObjects.Demo.Functions.Model;
 using MyObjects.Demo.Model.Orders;
 using MyObjects.Demo.Model.Orders.Commands;
 using MyObjects.Functions;
-using NHibernate.Linq;
+using MyObjects.NHibernate;
 
 namespace MyObjects.Demo.Functions.Api;
 
 [Route("api")]
-public partial class SalesOrderFunctions : HttpFunctions
+public partial class SalesOrderFunctions(HttpFunctions.IDependencies dependencies) : HttpFunctions(dependencies)
 {
-    private readonly Mapper mapper;
-    private readonly ProjectedQuery<SalesOrder, SalesOrderDto> salesOrderQuery;
-    
-    public SalesOrderFunctions(IDependencies dependencies, ProjectedQuery<SalesOrder, SalesOrderDto> salesOrderQuery, Mapper mapper) : base(dependencies)
-    {
-        this.salesOrderQuery = salesOrderQuery;
-        this.mapper = mapper;
-    }
-    
     [HttpGet][Route("sales-orders")]
-    public async Task<HttpOk<IEnumerable<SalesOrderDto>>> GetSalesOrders(string? number)
+    public async Task<HttpOk<List<SalesOrderDto>>> GetSalesOrders(string? number)
     {
-        var query = this.salesOrderQuery.Run();
+        var query = this.Session.Query<SalesOrder>();
         if (string.IsNullOrEmpty(number) == false)
             query = query.Where(o => o.Number == number);
 
-        IEnumerable<SalesOrderDto> salesOrders = await query.ToListAsync();
-        return Http.Ok(salesOrders);
+        return Http.Ok(await query.SelectAsync(SalesOrderDto.From).ToListAsync());
     }
 
     [HttpGet][Route("sales-orders/{orderRef:int}")]
     public async Task<HttpOk<SalesOrderDto>> GetSalesOrder(Reference<SalesOrder> orderRef)
     {
-        return Http.Ok(this.mapper.Map<SalesOrderDto>(await this.Session.Resolve(orderRef)));    
+        return Http.Ok(await SalesOrderDto.From(await this.Session.Resolve(orderRef)));    
     }
     
     [HttpPost][Route("sales-orders")]
     public async Task<HttpCreated> CreateSalesOrder(CreateSalesOrderDto body)
     {
-        var orderRef = await this.Mediator.Send(this.mapper.Map<CreateSalesOrder>(body));
+        var orderRef = await this.Mediator.Send(new CreateSalesOrder
+        {
+            Lines = body.Lines.Select(l => (l.Product, l.Quantity, l.Price))
+        });
         return Http.Created($"api/sales-order/{orderRef.Id}");
     }
 }

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using Microsoft.Azure.Functions.Worker.Http;
 using MyObjects.Infrastructure;
 
@@ -14,13 +15,14 @@ public class HttpFunctions(HttpFunctions.IDependencies dependencies)
     {
         return this.Pipeline.Run(req, f);
     }
-    
+
     protected async Task<T?> DeserializeBody<T>(Stream body)
     {
         try
         {
             return await this.BodySerializer.Deserialize<T?>(body);
-        } catch (Exception e)
+        }
+        catch (Exception e)
         {
             throw new BodyDeserializationException("Failed to deserialize request body", e);
         }
@@ -30,15 +32,15 @@ public class HttpFunctions(HttpFunctions.IDependencies dependencies)
     {
         return new RawResponseDataResult(value);
     }
-    
+
     protected IHttpFunctionResult GetHttpFunctionResult(IHttpFunctionResult value)
     {
         return value;
     }
-    
+
     protected IHttpFunctionResult GetHttpFunctionResult(IOneOf value)
     {
-        if(value.Value is IOneOf oneOf)
+        if (value.Value is IOneOf oneOf)
             return this.GetHttpFunctionResult(oneOf);
         return (IHttpFunctionResult)value.Value;
     }
@@ -65,7 +67,7 @@ public class RawResponseDataResult(HttpResponseData value) : IHttpFunctionResult
 public interface IHttpBodySerializer
 {
     Task Serialize(object value, Stream stream);
-    Task<T> Deserialize<T>(Stream stream);   
+    Task<T> Deserialize<T>(Stream stream);
 }
 
 public class HttpBodySerializer : IHttpBodySerializer
@@ -77,7 +79,12 @@ public class HttpBodySerializer : IHttpBodySerializer
         Converters =
         {
             new ReferenceStringConverter(),
+            new OptionalJsonConverter(),
             new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)
+        },
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver
+        {
+            Modifiers = { OptionalJsonConverter.SkipUnsetProperties }
         }
     };
 
@@ -85,11 +92,11 @@ public class HttpBodySerializer : IHttpBodySerializer
     {
         await JsonSerializer.SerializeAsync(stream, value, this.options);
     }
-    
+
     public async Task<T> Deserialize<T>(Stream stream)
     {
         return await JsonSerializer.DeserializeAsync<T>(stream, this.options);
-    }   
+    }
 }
 
 public class BodyDeserializationException : Exception

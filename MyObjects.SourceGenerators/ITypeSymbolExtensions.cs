@@ -26,6 +26,12 @@ public static class ITypeSymbolExtensions
         return type.Name;
     }
 
+    public static bool DerivesFromEntity(this ITypeSymbol? typeSymbol)
+    {
+        return typeSymbol.GetBaseTypes()
+            .Any(t => t.Name == "Entity" && t.ContainingNamespace.Name == "MyObjects");
+    }
+
     public static IEnumerable<ITypeSymbol> GetBaseTypes(this ITypeSymbol? typeSymbol)
     {
         var current = typeSymbol;

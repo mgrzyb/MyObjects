@@ -1,5 +1,6 @@
 using System;
 using System.Threading.Tasks;
+using MyObjects.Demo.Model;
 using MyObjects.Demo.Model.Products;
 using NUnit.Framework;
 
@@ -10,7 +11,7 @@ namespace MyObjects.Demo.UnitTests
         [Test]
         public async Task CanCreateProduct()
         {
-            var productRef = await When(session => session.Save(new Product("My first product")));
+            var productRef = await When(session => session.Save(new Product(ProductName.ParseOrThrow("My first product"))));
 
             await Then(async session =>
             {
@@ -29,7 +30,7 @@ namespace MyObjects.Demo.UnitTests
                 var c2 = new ProductCategory("Category 2");
                 await s.Save(c1);
                 await s.Save(c2);
-                var product = new Product("My first product");
+                var product = new Product(ProductName.ParseOrThrow("My first product"));
                 return (await s.Save(product), c1.GetReference(), c2.GetReference());
             });
             

@@ -5,9 +5,9 @@ using System.Threading.Tasks;
 
 namespace MyObjects;
 
-public interface ILazyLoadedEnumerable<T> : IEnumerable<T>, IQueryable<T>   // HACK: Need IEnumerable<T> for NHibernate Mapper to detect collection element type 
+public interface ILazyLoadedEnumerable<T> : IQueryable<T> 
 {
-    Task<IEnumerable<T>> Initialized();
-    Task<K> Initialized<K>(Func<IEnumerable<T>, K> func);
-    Task<K> Initialized<K>(Func<IEnumerable<T>, Task<K>> func);
+    Task<IReadOnlyCollection<T>> Initialized();
+    Task<K> Initialized<K>(Func<IReadOnlyCollection<T>, K> func);
+    Task<K> Initialized<K>(Func<IReadOnlyCollection<T>, Task<K>> func);
 }

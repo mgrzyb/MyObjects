@@ -44,7 +44,7 @@ public class EntitySourceGenerator : IIncrementalGenerator
         if (classSymbol == null)
             return null;
 
-        if (!DerivesFromEntity(classSymbol))
+        if (!classSymbol.DerivesFromEntity())
             return null;
 
         var propertyFields = ExtractPropertyFields(classSymbol);
@@ -97,8 +97,6 @@ public class EntitySourceGenerator : IIncrementalGenerator
                 continue;
             if (!propertySyntax.Modifiers.Any(m => m.IsKind(SyntaxKind.PartialKeyword)))
                 continue;
-            if (!propertySyntax.Modifiers.Any(m => m.IsKind(SyntaxKind.VirtualKeyword)))
-                continue;
             if (propertySyntax.AccessorList == null)
                 continue;
 
@@ -130,12 +128,6 @@ public class EntitySourceGenerator : IIncrementalGenerator
         }
 
         return properties;
-    }
-
-    private static bool DerivesFromEntity(ITypeSymbol? typeSymbol)
-    {
-        return typeSymbol.GetBaseTypes()
-            .Any(t => t.Name == "Entity" && t.ContainingNamespace.Name == "MyObjects");
     }
 
     private static void GenerateSource(SourceProductionContext context, EntityClassInfo entityClass)
@@ -222,10 +214,10 @@ public class EntitySourceGenerator : IIncrementalGenerator
     {
         sb.AppendLine();
         sb.AppendLine($"    {string.Join(" ", field.Attributes.Select(attr => $"[{attr.AttributeClass?.Name.Replace("Attribute", "")}({string.Join(", ", attr.ConstructorArguments.Select(arg => arg.Value?.ToString() ?? "null"))})]"))}");
-        sb.AppendLine($"    public virtual {field.TypeName} {field.PropertyName}");
+        sb.AppendLine($"    public {field.TypeName} {field.PropertyName}");
         sb.AppendLine("    {");
         sb.AppendLine($"        get => {field.FieldName};");
-        sb.AppendLine("        protected internal set");
+        sb.AppendLine("        internal set");
         sb.AppendLine("        {");
         sb.AppendLine($"            Metadata.{field.PropertyName}.ValidateAndThrow(value);");
         sb.AppendLine($"            {field.FieldName} = value;");
@@ -236,7 +228,7 @@ public class EntitySourceGenerator : IIncrementalGenerator
     private static void GenerateAutoPropertySetter(StringBuilder sb, PartialAutoPropertyInfo property)
     {
         sb.AppendLine();
-        sb.AppendLine($"    public virtual partial {property.TypeName} {property.PropertyName}");
+        sb.AppendLine($"    public partial {property.TypeName} {property.PropertyName}");
         sb.AppendLine("    {");
         sb.AppendLine("        get;");
         if (string.IsNullOrWhiteSpace(property.SetterAccessibility))

@@ -9,16 +9,31 @@ namespace MyObjects
         Type GetEntityType();
     }
     
+    [AttributeUsage(AttributeTargets.Property)]
+    public class EntityAuditProperties : Attribute
+    {
+    }
+    [AttributeUsage(AttributeTargets.Property)]
+    public class EntityIdentityProperties : Attribute
+    {
+    }
+    
     public abstract class Entity : IEntity
     {
         private readonly IReference id = null;
+        [EntityIdentityProperties]
         public virtual IReference Id => this.id;
 
+        [EntityIdentityProperties]
         public virtual int Version { get; protected set; }
 
+        [EntityAuditProperties]
         public virtual string CreatedBy { get; protected set; }
+        [EntityAuditProperties]
         public virtual string UpdatedBy { get; protected set; }
+        [EntityAuditProperties]
         public virtual DateTimeOffset CreatedOn { get; protected set; }
+        [EntityAuditProperties]
         public virtual DateTimeOffset UpdatedOn { get; protected set; }
 
         protected Entity()

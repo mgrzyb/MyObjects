@@ -10,9 +10,9 @@ public partial class ProductCategory : AggregateRoot
     public virtual int? ExternalId { get; protected internal set; }
     public virtual ProductCategory Parent { get; protected set; }
     
-    private readonly ICollection<ProductCategory> children = new List<ProductCategory>();
+    private readonly ILazyLoadedCollection<ProductCategory> children = new LazyLoadedCollection<ProductCategory>();
     [FetchWithSubselect]
-    public virtual IEnumerable<ProductCategory> Children => this.children;
+    public virtual ILazyLoadedEnumerable<ProductCategory> Children => this.children;
     
     public ProductCategory(string name)
     {

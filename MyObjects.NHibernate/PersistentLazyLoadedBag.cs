@@ -130,7 +130,7 @@ class PersistentLazyLoadedBag<T> : PersistentGenericBag<T>, ILazyLoadedCollectio
         base.Clear();
     }
 
-    async Task<IEnumerable<T>> ILazyLoadedEnumerable<T>.Initialized()
+    async Task<IReadOnlyCollection<T>> ILazyLoadedEnumerable<T>.Initialized()
     {
         await this.InitializeAsync(false, CancellationToken.None);
         return this;
@@ -142,13 +142,13 @@ class PersistentLazyLoadedBag<T> : PersistentGenericBag<T>, ILazyLoadedCollectio
         return this;
     }
 
-    public async Task<K> Initialized<K>(Func<IEnumerable<T>, Task<K>> func)
+    public async Task<K> Initialized<K>(Func<IReadOnlyCollection<T>, Task<K>> func)
     {
         await this.InitializeAsync(false, CancellationToken.None);
         return await func(this);
     }
-
-    public async Task<K> Initialized<K>(Func<IEnumerable<T>, K> func)
+    
+    public async Task<K> Initialized<K>(Func<IReadOnlyCollection<T>, K> func)
     {
         await this.InitializeAsync(false, CancellationToken.None);
         return func(this);

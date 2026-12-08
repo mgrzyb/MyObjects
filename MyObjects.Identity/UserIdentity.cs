@@ -9,17 +9,47 @@ namespace MyObjects.Identity
         UserIdentity Identity { get; }
     }
 
-    public class UserIdentity
+    public class Username : OpaqueStringBase<Username>
     {
         private static readonly ILookupNormalizer UsernameNormalizer = new UpperInvariantLookupNormalizer();
-        public static string NormalizeUsername(string username)
-        {
-            return UsernameNormalizer.NormalizeName(username.Trim());
-        }
 
-        public static Expression<Func<T, bool>> MatchPrincipalByUsername<T>(string username) where T : IHasIdentity
+        public static Username CreateOrThrow(string rawValue)
         {
-            var normalized = NormalizeUsername(username);
+            if (!TryCreateFromRawValue(rawValue, out var username))
+            {
+                throw new ArgumentException("Invalid username", nameof(rawValue));
+            }
+
+            return username;
+        }
+        
+        public static bool TryCreateFromRawValue(string? rawValue, out Username? username)
+        {
+            if (string.IsNullOrWhiteSpace(rawValue))
+            {
+                username = null;
+                return false;
+            }
+
+            username = new Username(rawValue.Trim());
+            return true;
+        }
+        
+        private Username(string value) : base(value)
+        {
+        }
+        
+        public Username Normalize()
+        {
+            return new Username(UsernameNormalizer.NormalizeName(this.ToString()));
+        }
+    }
+
+    public class UserIdentity
+    {
+        public static Expression<Func<T, bool>> MatchPrincipalByUsername<T>(Username username) where T : IHasIdentity
+        {
+            var normalized = username.Normalize();
             return u => u.Identity.NormalizedUsername == normalized;
         }
 
@@ -29,14 +59,14 @@ namespace MyObjects.Identity
         }
 
         [Unique]
-        public virtual string Username { get; protected set; }
+        public virtual Username Username { get; protected set; }
 
         [Unique]
-        public virtual string NormalizedUsername { get; protected set; }
+        public virtual Username NormalizedUsername { get; protected set; }
 
 
-        private readonly ICollection<AuthenticationMethod> authenticationMethods = new List<AuthenticationMethod>();
-        public virtual IEnumerable<AuthenticationMethod> AuthenticationMethods => this.authenticationMethods;
+        private readonly ILazyLoadedCollection<AuthenticationMethod> authenticationMethods = new LazyLoadedCollection<AuthenticationMethod>();
+        public virtual ILazyLoadedEnumerable<AuthenticationMethod> AuthenticationMethods => this.authenticationMethods;
 
         protected UserIdentity()
         {
@@ -46,30 +76,29 @@ namespace MyObjects.Identity
         {
         }
 
-        public UserIdentity(string username, string passwordHash)
+        public UserIdentity(Username username, string passwordHash)
         {
             this.Username = username;
-            this.NormalizedUsername = NormalizeUsername(username);
+            this.NormalizedUsername = username.Normalize();
 
             this.AddPasswordAuthenticationMethod(passwordHash);
         }
 
         public virtual async Task<bool> VerifyCredentials<TCreds>(TCreds creds)
         {
-            var method = (await this.AuthenticationMethods.Initialized()).OfType<IAuthenticationMethod<TCreds>>().FirstOrDefault();
-            if (method == null)
-                return false;
+            var methods = await this.AuthenticationMethods.Initialized(methods => methods.OfType<IAuthenticationMethod<TCreds>>());
 
-            if (await method.VerifyCredentials(creds))
+            foreach (var method in methods)
             {
-                // this.Publish(new UserIdentityVerified(this, method.GetType().Name));
-                return true;
+                if (await method.VerifyCredentials(creds))
+                {
+                    // this.Publish(new UserIdentityVerified(this, method.GetType().Name));
+                    return true;
+                }
             }
-            else
-            {
-                // this.Publish(new UserIdentityVerificationFailed(this, method.GetType().Name, "Invalid credentials"));
-                return false;
-            }
+
+            // this.Publish(new UserIdentityVerificationFailed(this, method.GetType().Name, "Invalid credentials"));
+            return false;
         }
 
         public virtual PasswordAuthenticationMethod AddPasswordAuthenticationMethod(string password)

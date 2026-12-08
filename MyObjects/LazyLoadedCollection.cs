@@ -47,17 +47,17 @@ public class LazyLoadedCollection<T> : List<T>, ILazyLoadedCollection<T>
         return Task.FromResult((ICollection<T>)this);
     }
 
-    Task<IEnumerable<T>> ILazyLoadedEnumerable<T>.Initialized()
+    Task<IReadOnlyCollection<T>> ILazyLoadedEnumerable<T>.Initialized()
     {
-        return Task.FromResult((IEnumerable<T>)this);
+        return Task.FromResult((IReadOnlyCollection<T>)this);
     }
 
-    public async Task<K> Initialized<K>(Func<IEnumerable<T>, Task<K>> func)
+    public async Task<K> Initialized<K>(Func<IReadOnlyCollection<T>, Task<K>> func)
     {
         return await func(this);
     }
 
-    public async Task<K> Initialized<K>(Func<IEnumerable<T>, K> func)
+    public async Task<K> Initialized<K>(Func<IReadOnlyCollection<T>, K> func)
     {
         return await Task.FromResult(func(this));
     }

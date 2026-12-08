@@ -1,27 +1,23 @@
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
+using System.Linq;
 using System.Threading.Tasks;
-using AutoMapper;
+using HotChocolate;
 using Microsoft.AspNetCore.Mvc;
+using MyObjects.CRUD;
 using MyObjects.Demo.Functions.Model;
+using MyObjects.Demo.Model;
 using MyObjects.Demo.Model.Products;
 using MyObjects.Demo.Model.Products.Commands;
 using MyObjects.Functions;
-using NHibernate.Linq;
+using MyObjects.NHibernate;
 
 namespace MyObjects.Demo.Functions.Api;
 
-[Route("api")][OpenApi("Product")]
-public partial class ProductFunctions : HttpFunctions
+[Route("api")]
+[OpenApi("Product")]
+public partial class ProductFunctions(HttpFunctions.IDependencies dependencies) : HttpFunctions(dependencies)
 {
-    private readonly Mapper mapper;
-    private readonly ProjectedQuery<Product, ProductProjectionDto> productQuery;
-    
-    public ProductFunctions(IDependencies dependencies, ProjectedQuery<Product, ProductProjectionDto> productQuery, Mapper mapper) : base(dependencies)
-    {
-        this.productQuery = productQuery;
-        this.mapper = mapper;
-    }
-    
     /// <summary>
     /// Returns all products
     /// </summary>
@@ -31,44 +27,49 @@ public partial class ProductFunctions : HttpFunctions
     /// <param name="skip">Number of products to skip (optional)</param>
     /// <param name="take">Number of products to return (optional, defaults to 1000)</param>
     /// <returns>List of products Bar</returns>
-    [HttpGet][Route("products")]
-    public async Task<HttpOk<IEnumerable<ProductProjectionDto>>> GetProducts(int? skip, int? take)
+    [HttpGet]
+    [Route("products")]
+    public async Task<HttpOk<List<ProductProjectionDto>>> GetProducts(int? skip, int? take = 1000)
     {
-        var products = await this.productQuery.Run(skip, take).ToListAsync();
-        return new HttpOk<IEnumerable<ProductProjectionDto>>(products);
+        var products = await this.Session.Query<Product>()
+            .Paginate(skip, take)
+            .SelectAsync(ProductProjectionDto.From)
+            .ToListAsync();
+
+        return Http.Ok(products);
     }
 
-    [HttpPost][Route("products")]
-    public async Task<HttpCreated> CreateProduct(CreateProductDto body)
+    [HttpPost]
+    [Route("products")]
+    public async Task<OneOf<HttpCreated, HttpBadRequest>> CreateProduct(ProductDraftDto body)
     {
-        var productRef = await this.Mediator.Send(this.mapper.Map<CreateProduct>(body));
-        return new HttpCreated($"api/products/{productRef.Id}");
+        var draftOrError = body.ToProductDraft();
+        return await draftOrError.SwitchAsync(async draft =>
+            {
+                var productRef = await this.Execute(new Create<Product>(draft));
+                return new HttpCreated($"api/products/{productRef.Id}");
+            },
+            async error => Http.BadRequest(error.ErrorMessage ?? "Invalid request."));
     }
-    
-    [HttpGet][Route("products/{id}")]
+
+    [HttpGet]
+    [Route("products/{id}")]
     public async Task<HttpOk<ProductDto>> GetProduct(Reference<Product> id)
     {
-        return Http.Ok(this.mapper.Map<ProductDto>(await this.Session.Resolve(id)));
+        return Http.Ok(await ProductDto.From(await this.Session.Resolve(id)));
     }
 
-    [HttpPut][Route("products/{id},{version}")]
-    public async Task<OneOf<HttpConflict, HttpOk<ProductDto>>> UpdateProduct(Reference<Product> id, int version, UpdateProductDto body)
+    [HttpPatch]
+    [Route("products/{id},{version:int}")]
+    public async Task<OneOf<HttpOk<ProductDto>, HttpBadRequest>> PatchProduct(Reference<Product> id, int version,
+        ProductPatchDto body)
     {
-        var command = this.mapper.Map(body, new UpdateProduct(id.WithVersion(version)));
-        await this.Mediator.Send(command);
-        return Http.Ok(this.mapper.Map<ProductDto>(await this.Session.Resolve(id)));
-    }
-    
-    [HttpPatch][Route("products/{id}")]
-    public async Task<OneOf<HttpOk<ProductDto>, HttpConflict>> PatchProduct(Reference<Product> id, UpdateProductDto body)
-    {
-        var product = await this.Session.Resolve(id);
-        
-        var command = this.mapper.Map(body, new UpdateProduct(product.GetVersionedReference()));
-        await this.Mediator.Send(command);
-        
-        this.Session.Clear();
-        
-        return Http.Ok(this.mapper.Map<ProductDto>(await this.Session.Resolve(id)));
+        var patchOrError = body.ToProductPatch();
+        return await patchOrError.SwitchAsync(async patch =>
+            {
+                await this.Execute(new Update<Product>(id.WithVersion(version), patch));
+                return Http.Ok(await ProductDto.From(await this.Session.Resolve(id)));
+            },
+            async error => Http.BadRequest(error.ErrorMessage ?? "Invalid request."));
     }
 }

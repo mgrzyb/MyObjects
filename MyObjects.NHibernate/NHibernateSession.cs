@@ -41,7 +41,7 @@ namespace MyObjects.NHibernate
         {
             var entity = await this.Resolve(entityRef.WithoutVersion);
             if (entity.Version != entityRef.Version)
-                throw new ConcurrencyViolationException(entity);
+                throw new EntityVersionMismatchException(entity);
             return entity;
         }
 

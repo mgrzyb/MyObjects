@@ -1,50 +1,80 @@
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 using System.Linq;
-using AutoMapper;
+using System.Threading.Tasks;
 using MyObjects.Demo.Model.Products;
-using MyObjects.Demo.Model.Products.Commands;
 
 namespace MyObjects.Demo.Functions.Model;
 
-public partial class ProductProjectionDto : IEgressDtoFor<Product>
-{
-    public int Id { get; set; }
-    public IEnumerable<string> Categories { get; set; }
-}
-
+[DtoExclude<EntityAuditProperties>]
 public partial class ProductDto : IEgressDtoFor<Product>
 {
-    public VersionedReferenceDto<Product> Ref { get; set; }
-    public IEnumerable<int> Categories { get; set; }
-}
-
-public partial class CreateProductDto : IIngressDtoFor<CreateProduct>
-{
-    public string Name { get; set; }
-    public IEnumerable<int>? Categories { get; set; }
-}
-
-public partial class UpdateProductDto : IIngressDtoFor<UpdateProduct>
-{
-    public IEnumerable<int>? Categories { get; set; }
-}
-
-public class ProductProfile : Profile
-{
-    public ProductProfile()
+    public static async Task<ProductDto> From(Product product)
     {
-        this.CreateMap<Product, ProductProjectionDto>()
-            .ForMember(dto => dto.Categories, _ => _.MapFrom(p => p.Categories.Select(c => c.Name)));
+        return new ProductDto(product)
+        {
+            Ref = product.GetVersionedReference().ToDto(),
+            Categories = await product.Categories.Initialized(c => c.Select(c => c.Id.Id))
+        };
+    }
+    
+    public VersionedReferenceDto<Product> Ref { get; init; }
+    public IEnumerable<int> Categories { get; init; }
+}
 
-        this.CreateMap<Product, ProductDto>()
-            .ForMember(dto => dto.Ref, _=>_.MapFrom(p => p.GetVersionedReference().ToDto()))
-            .ForMember(dto => dto.Categories, _ => _.MapFrom(p => p.Categories.Select(c => c.Id)));
+[DtoExclude<EntityAuditProperties>]
+public partial class ProductProjectionDto : IEgressDtoFor<Product>
+{
+    public static async Task<ProductProjectionDto> From(Product product)
+    {
+        return new ProductProjectionDto(product)
+        {
+            Categories = await product.Categories.Initialized(c => c.Select(c => c.Name))
+        };
+    }
+    
+    public IEnumerable<string> Categories { get; init; }
+}
 
-        this.CreateMap<CreateProductDto, CreateProduct>()
-            .ConstructUsing(dto => dto.Categories == null ? new CreateProduct(dto.Name) : new CreateProduct(dto.Name, dto.Categories.Select(id => new Reference<ProductCategory>(id))))
-            .ForMember(c => c.Categories, _=>_.Ignore());
+public partial class ProductDraftDto : IIngressDtoFor<ProductDraft> 
+{
+    public OneOf<ProductDraft, ValidationResult> ToProductDraft()
+    {
+        var b = new DtoBinder();
+        var patch = new ProductDraft()
+        {
+            Name = b.TryBind(Product.Metadata.Name, this.Name),
+            Description = b.TryBind(Product.Metadata.Description, this.Description),
+            ExternalId = b.TryBind(Product.Metadata.ExternalId, this.ExternalId),
+            Categories = this.Categories
+        };
+        
+        if (b.HasErrors)
+        {
+            return new ValidationResult("Invalid product draft.");
+        }
+        
+        return patch;
+    }
+}
 
-        this.CreateMap<UpdateProductDto, UpdateProduct>()
-            .ForMember(c => c.Categories, _=>_.MapFrom(dto => dto.Categories == null ? null : dto.Categories.Select(id => new Reference<ProductCategory>(id))));
+public partial class ProductPatchDto : IIngressDtoFor<ProductPatch>
+{
+    public OneOf<ProductPatch, ValidationResult> ToProductPatch()
+    {
+        var b = new DtoBinder();
+        var patch = new ProductPatch()
+        {
+            Name = b.TryBind(Product.Metadata.Name, this.Name),
+            Description = b.TryBind(Product.Metadata.Description, this.Description),
+            ExternalId = b.TryBind(Product.Metadata.ExternalId, this.ExternalId),
+            Categories = this.Categories
+        };
+        if (b.HasErrors)
+        {
+            return new ValidationResult("Invalid product patch.");
+        }
+        
+        return patch;
     }
 }

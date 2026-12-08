@@ -35,6 +35,13 @@ public class FunctionsBase<TContext, TResult> : IFunctions
         ILifetimeScope LifetimeScope { get; set; }
     }
     
+    protected async Task<R> Execute<R>(Command<R> command)
+    {
+        var result = await this.Mediator.Send(command);
+        this.Session.Clear();
+        return result;
+    }
+
     protected async Task<T> ResolveParameterValue<T>(TContext context, string name)
     {
         foreach (var resolver in this.ArgumentResolvers)
