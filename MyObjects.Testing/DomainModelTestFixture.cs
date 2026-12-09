@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
@@ -34,10 +35,24 @@ public abstract class DomainModelTestFixture<TAdvancedSession> : ContainerBasedT
     
     protected override IContainer CreateContainer(ContainerBuilder builder)
     {
-        var myObjectsRegistration = builder.AddMyObjects(this.assemblies, this.entityTypes);
-        this.ConfigureMyObjects(myObjectsRegistration);
+        builder.AddMyObjects(this.assemblies, this.entityTypes, (registration, commandHandlers, eventHandlers) =>
+        {
+            // Commands run in a transaction and emit domain events; the events are captured by this fixture
+            // (see Publish/DomainEvents) instead of being dispatched, so tests can assert on them.
+            registration.UseCommandPipeline(commandHandlers
+                .EmitDomainEvents()
+                .RunInTransaction());
+
+            // Lets EventHandlerRunner resolve event handlers explicitly (When(event).IsHandledBy<THandler>()).
+            builder.RegisterInstance(eventHandlers.Key);
+
+            this.ConfigureMyObjects(registration);
+        });
+
+        builder.RegisterInstance(this).As<IDomainEventBus>();
+        builder.RegisterGeneric(typeof(EventHandlerRunner<>));
         this.domainEvents = new List<IDomainEvent>();
-        
+
         return builder.Build();
     }
 

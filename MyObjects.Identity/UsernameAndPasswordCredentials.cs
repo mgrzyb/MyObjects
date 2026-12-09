@@ -5,7 +5,7 @@ namespace MyObjects.Identity
 {
     public class UsernameAndPasswordCredentials 
     {
-        public Username Username { get; set; }
+        public string Username { get; set; }
         public string Password { get; set; }
 
         /// <summary>TOTP code; required only when two-factor authentication is enabled.</summary>
@@ -15,7 +15,7 @@ namespace MyObjects.Identity
         {
         }
 
-        public UsernameAndPasswordCredentials(Username username, string password, string? twoFactorCode = null)
+        public UsernameAndPasswordCredentials(string username, string password, string? twoFactorCode = null)
         {
             this.Username = username;
             this.Password = password;
@@ -24,8 +24,13 @@ namespace MyObjects.Identity
         
         public Expression<Func<T, bool>> GetPrincipalPredicate<T>() where T: IHasIdentity
         {
-            return ui => ui.Identity.NormalizedUsername == this.Username.Normalize() && ui.Identity.AuthenticationMethods
-                .OfType<PasswordAuthenticationMethod>().Any();
+            if (NormalizedUserIdentifier.TryCreateFromRawValue(this.Username, out var normalized))
+            {
+                return ui => ui.Identity.NormalizedUsername == normalized && ui.Identity.AuthenticationMethods
+                    .OfType<PasswordAuthenticationMethod>().Any();
+            }
+            
+            return ui => false;
         }
     }
 }

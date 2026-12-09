@@ -48,9 +48,11 @@ public abstract class OpaqueStringBase<T>(string value)
         return this.value.GetHashCode();
     }
     
+    /*
     public static implicit operator string(OpaqueStringBase<T> opaqueString)
     {
         return opaqueString.AsRawValue();
     }
+    */
     
 }

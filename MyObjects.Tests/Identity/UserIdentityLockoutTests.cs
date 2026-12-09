@@ -9,7 +9,7 @@ namespace MyObjects.Tests.Identity;
 public class UserIdentityLockoutTests
 {
     private const string Password = "password";
-    private static readonly Username User = Username.CreateOrThrow("user");
+    private static readonly string Username = "user";
     private static readonly LockoutPolicy Policy = LockoutPolicy.Default;
 
     private FakeTimeProvider time = null!;
@@ -18,7 +18,7 @@ public class UserIdentityLockoutTests
     public void SetUp() => this.time = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
 
     private static UsernameAndPasswordCredentials Creds(string password = Password, string? code = null)
-        => new(User, password, code);
+        => new(Username, password, code);
 
     private static UserIdentity NewIdentity() => new(Creds());
 

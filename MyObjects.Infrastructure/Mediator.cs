@@ -5,42 +5,30 @@ namespace MyObjects.Infrastructure
 {
     public class Mediator(IComponentContext scope, CommandHandlerRegistrationKey commandHandlerKey) : IMediator
     {
-        private readonly Dictionary<Type, object> typedHandlerCache = new Dictionary<Type, object>();
-        
-        public async Task<TResult> Send<TResult>(ICommand<TResult> cmd, CancellationToken cancellationToken)
-        {
-            var handlerType = typeof(ICommandHandler<,>).MakeGenericType(
-                cmd.GetType(), 
-                typeof(TResult));
-        
-            var handler = scope.ResolveKeyed(commandHandlerKey, handlerType);
-            if (handler == null)
-                throw new Exception($"Could not find handler for {cmd.GetType().Name}");
-            
-            this.typedHandlerCache.TryGetValue(cmd.GetType(), out var typedHandler);
-            if (typedHandler == null)
-            {
-                typedHandler = Activator.CreateInstance(typeof(TypedHandler<,>).MakeGenericType(cmd.GetType(), typeof(TResult)));
-                if (typedHandler == null)
-                    throw new Exception($"Could not create typed handler for {cmd.GetType().Name}");
-                this.typedHandlerCache[cmd.GetType()] = typedHandler;
-            }
+        // Primary constructor parameters cannot be accessed through another instance (m.x), hence explicit fields.
+        private readonly IComponentContext scope = scope;
+        private readonly CommandHandlerRegistrationKey commandHandlerKey = commandHandlerKey;
 
-            return await ((ITypedHandler<TResult>)typedHandler).Handle(handler, cmd, cancellationToken);
+        /// <summary>Dispatches on the command's runtime type to the handler registered under the pipeline's key.</summary>
+        public Task<TResult> Send<TResult>(ICommand<TResult> cmd, CancellationToken cancellationToken)
+        {
+            return Dispatch<TResult>.Instance.For(cmd.GetType())(this, cmd, cancellationToken);
         }
 
-        interface ITypedHandler<TResult>
+        // One cache per TResult; only the command type is resolved at runtime.
+        private static class Dispatch<TResult>
         {
-            Task<TResult> Handle(object handler, ICommand<TResult> cmd, CancellationToken cancellationToken);
+            public static readonly RuntimeTypeDispatch<Func<Mediator, ICommand<TResult>, CancellationToken, Task<TResult>>> Instance =
+                RuntimeTypeDispatch<Func<Mediator, ICommand<TResult>, CancellationToken, Task<TResult>>>
+                    .ForPrivateStaticMethod<Mediator>(nameof(SendTyped), commandType => [commandType, typeof(TResult)]);
         }
 
-        class TypedHandler<TCommand, TResponse>() : ITypedHandler<TResponse> where TCommand : ICommand<TResponse>
+        // async so that resolution failures (e.g. no handler registered) surface through the returned task, as before.
+        private static async Task<TResult> SendTyped<TCommand, TResult>(Mediator mediator, ICommand<TResult> cmd, CancellationToken cancellationToken)
+            where TCommand : ICommand<TResult>
         {
-            public Task<TResponse> Handle(object handler, ICommand<TResponse> command, CancellationToken cancellationToken)
-            {
-                var typedHandler = (ICommandHandler<TCommand, TResponse>) handler;
-                return typedHandler.Handle((TCommand)command, cancellationToken);
-            }
+            var handler = mediator.scope.ResolveKeyed<ICommandHandler<TCommand, TResult>>(mediator.commandHandlerKey);
+            return await handler.Handle((TCommand)cmd, cancellationToken);
         }
     }
 }

@@ -10,10 +10,10 @@ namespace MyObjects.Tests.Identity;
 public class PasswordAuthenticationMethodTwoFactorTests
 {
     private const string Password = "password";
-    private static readonly Username User = Username.CreateOrThrow("user");
+    private static readonly string Username = "user";
 
     private static UsernameAndPasswordCredentials Creds(string password = Password, string? code = null)
-        => new(User, password, code);
+        => new(Username, password, code);
 
     internal static byte[] SecretFromUri(string otpAuthUri)
     {

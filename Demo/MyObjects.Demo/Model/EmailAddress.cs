@@ -1,4 +1,5 @@
 using System;
+using MyObjects.Identity;
 
 namespace MyObjects.Demo.Model;
 
@@ -39,8 +40,8 @@ public class EmailAddress : OpaqueStringBase<EmailAddress>, IOpaqueString<EmailA
     {
     }
 
-    public EmailAddress Normalize()
+    public NormalizedUserIdentifier Normalize()
     {
-        return new EmailAddress(this.ToString().ToUpperInvariant());
+        return NormalizedUserIdentifier.CreateOrThrow(this.ToString());
     }
 }

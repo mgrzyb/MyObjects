@@ -19,7 +19,7 @@ public class GraphQLQuery
     public IQueryable<ProductProjectionDto> GetProducts([Service]IReadonlySession session) => session.Query<Product>().Select(p => new ProductProjectionDto
     {
         Id = p.Id,
-        Name = p.Name,
+        Name = p.Name.ToString(),
         Description = p.Description,
         ExternalId = p.ExternalId
     });

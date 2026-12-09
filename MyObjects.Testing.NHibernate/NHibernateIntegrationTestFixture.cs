@@ -1,5 +1,4 @@
 using System.Reflection;
-using MyObjects.Infrastructure;
 using MyObjects.Infrastructure.Setup;
 using MyObjects.NHibernate;
 using MyObjects.NHibernate.Setup;

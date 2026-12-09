@@ -12,7 +12,7 @@ namespace MyObjects.Demo.UnitTests;
 
 public class UserTwoFactorTests : DomainModelTestFixture
 {
-    private static readonly Username UserName = Username.CreateOrThrow("user");
+    private static readonly string UserName = "user";
 
     private string CodeFor(string secretBase32, long stepOffset)
     {
@@ -26,7 +26,7 @@ public class UserTwoFactorTests : DomainModelTestFixture
         {
             var identity = new UserIdentity(new UsernameAndPasswordCredentials(UserName, "password"));
             var passwordMethod = await identity.GetPasswordAuthenticationMethod();
-            var uri = passwordMethod.BeginTwoFactorSetup("MyObjects.Demo", identity.Username.AsRawValue());
+            var uri = passwordMethod.BeginTwoFactorSetup("MyObjects.Demo", identity.Username);
             var secret = HttpUtility.ParseQueryString(new Uri(uri).Query)["secret"]!;
             Assert.That(passwordMethod.ConfirmTwoFactorSetup(CodeFor(secret, 0), this.Time), Is.True);
 

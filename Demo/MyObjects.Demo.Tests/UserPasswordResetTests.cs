@@ -14,7 +14,7 @@ public class UserPasswordResetTests : DomainModelTestFixture
     {
         return Given(async s =>
         {
-            var identity = new UserIdentity(new UsernameAndPasswordCredentials(Username.CreateOrThrow("user"), "password"));
+            var identity = new UserIdentity(new UsernameAndPasswordCredentials("user", "password"));
             var token = (await identity.GetPasswordAuthenticationMethod()).CreatePasswordResetToken(this.Time);
             var userRef = await s.Save(new User(identity, EmailAddress.ParseOrThrow("elo@melo.com")));
             return (userRef, token);

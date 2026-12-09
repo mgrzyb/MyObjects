@@ -17,7 +17,7 @@ namespace MyObjects.Demo.UnitTests
             {
                 var product = await session.Resolve(productRef);
 
-                Assert.That(product.Name, Is.EqualTo("My first product"));
+                Assert.That(product.Name.ToString(), Is.EqualTo("My first product"));
             });
         }
 

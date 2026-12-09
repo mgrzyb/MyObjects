@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Threading.Tasks;
 using MyObjects.Infrastructure;
 
@@ -19,7 +20,7 @@ namespace MyObjects
             this.domainEvents.Enqueue(domainEvent);
         }
 
-        public virtual bool TryDequeueDomainEvent(out IDomainEvent? domainEvent)
+        public virtual bool TryDequeueDomainEvent([MaybeNullWhen(false)] out IDomainEvent domainEvent)
         {
             return this.domainEvents.TryDequeue(out domainEvent);
         }
@@ -28,7 +29,7 @@ namespace MyObjects
         {
             private readonly Queue<IDomainEvent> events = new Queue<IDomainEvent>();
 
-            public bool TryDequeue(out IDomainEvent item)
+            public bool TryDequeue([MaybeNullWhen(false)] out IDomainEvent item)
             {
                 return this.events.TryDequeue(out item);
             }

@@ -9,13 +9,13 @@ namespace MyObjects.Identity
         UserIdentity Identity { get; }
     }
 
-    public class Username : OpaqueStringBase<Username>, IOpaqueString<Username>
+    public class NormalizedUserIdentifier : OpaqueStringBase<NormalizedUserIdentifier>, IOpaqueString<NormalizedUserIdentifier>
     {
         public static int MaxLength => 256;
 
         private static readonly ILookupNormalizer UsernameNormalizer = new UpperInvariantLookupNormalizer();
 
-        public static Username CreateOrThrow(string rawValue)
+        public static NormalizedUserIdentifier CreateOrThrow(string rawValue)
         {
             if (!TryCreateFromRawValue(rawValue, out var username))
             {
@@ -25,34 +25,32 @@ namespace MyObjects.Identity
             return username;
         }
         
-        public static bool TryCreateFromRawValue(string? rawValue, out Username username)
+        public static bool TryCreateFromRawValue(string? rawValue, out NormalizedUserIdentifier username)
         {
-            if (string.IsNullOrWhiteSpace(rawValue) || rawValue.Trim().Length > MaxLength)
+            if (string.IsNullOrWhiteSpace(rawValue))
             {
                 username = null!;
                 return false;
             }
 
-            username = new Username(rawValue.Trim());
+            username = new NormalizedUserIdentifier(UsernameNormalizer.NormalizeName(rawValue.Trim()));
             return true;
         }
         
-        private Username(string value) : base(value)
+        private NormalizedUserIdentifier(string value) : base(value)
         {
-        }
-        
-        public Username Normalize()
-        {
-            return new Username(UsernameNormalizer.NormalizeName(this.ToString()));
         }
     }
 
     public class UserIdentity
     {
-        public static Expression<Func<T, bool>> MatchPrincipalByUsername<T>(Username username) where T : IHasIdentity
+        public static Expression<Func<T, bool>> MatchPrincipalByUsername<T>(string username) where T : IHasIdentity
         {
-            var normalized = username.Normalize();
-            return u => u.Identity.NormalizedUsername == normalized;
+            if (NormalizedUserIdentifier.TryCreateFromRawValue(username, out var normalized))
+            {
+                return u => u.Identity.NormalizedUsername == normalized;
+            }
+            return u => false;
         }
 
         public static Expression<Func<T, bool>> MatchPrincipalByPasswordResetToken<T>(string token) where T : IHasIdentity
@@ -62,10 +60,10 @@ namespace MyObjects.Identity
         }
 
         [Unique]
-        public virtual Username Username { get; protected set; }
+        public virtual string Username { get; protected set; }
 
         [Unique]
-        public virtual Username NormalizedUsername { get; protected set; }
+        public virtual NormalizedUserIdentifier NormalizedUsername { get; protected set; }
 
 
         /// <summary>Consecutive failed authentication attempts since the last success or lockout.</summary>
@@ -85,12 +83,12 @@ namespace MyObjects.Identity
         {
         }
 
-        public UserIdentity(Username username, string passwordHash)
+        public UserIdentity(string username, string password)
         {
-            this.Username = username;
-            this.NormalizedUsername = username.Normalize();
+            this.Username = username.Trim();
+            this.NormalizedUsername = NormalizedUserIdentifier.CreateOrThrow(username);
 
-            this.AddPasswordAuthenticationMethod(passwordHash);
+            this.AddPasswordAuthenticationMethod(password);
         }
 
         public virtual bool IsLockedOut(TimeProvider timeProvider)

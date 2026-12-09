@@ -3,6 +3,7 @@ using Autofac;
 using Autofac.Builder;
 using Autofac.Core;
 using Autofac.Features.OpenGenerics;
+using MyObjects.CRUD;
 using MyObjects.Infrastructure.Commands;
 using MyObjects.NHibernate;
 
@@ -104,7 +105,11 @@ public class CommandHandlerBuilder(ContainerBuilder builder, CommandHandlerRegis
             .As(type => type.GetInterfaces()
                 .Where(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ICommandHandler<,>))
                 .Select(i => new KeyedService(rootRegistrationKey, i)));
-        
+
+        // Generic CRUD handlers; Autofac prefers an explicitly registered closed handler (e.g. for Create<Product>) over these.
+        builder.RegisterGeneric(typeof(Create<>.Handler)).Keyed(rootRegistrationKey, typeof(ICommandHandler<,>));
+        builder.RegisterGeneric(typeof(Update<>.Handler)).Keyed(rootRegistrationKey, typeof(ICommandHandler<,>));
+
         return new CommandHandlerBuilder(builder, rootRegistrationKey);
     }
 

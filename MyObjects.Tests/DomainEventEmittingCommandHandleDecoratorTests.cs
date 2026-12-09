@@ -35,8 +35,8 @@ public class DomainEventEmitting_CommandHandleDecoratorTests
 
         await handler.Handle(new Foo(), CancellationToken.None);
         
-        eventBus.Verify(b => b.Publish(a1.DomainEvent));
-        eventBus.Verify(b => b.Publish(a2.DomainEvent));
+        eventBus.Verify(b => b.Publish<IDomainEvent>(a1.DomainEvent));
+        eventBus.Verify(b => b.Publish<IDomainEvent>(a2.DomainEvent));
     }
 
     public class A : AggregateRoot
