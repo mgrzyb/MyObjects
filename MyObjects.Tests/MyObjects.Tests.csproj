@@ -18,6 +18,7 @@
     </ItemGroup>
 
     <ItemGroup>
+      <ProjectReference Include="..\MyObjects.Identity\MyObjects.Identity.csproj" />
       <ProjectReference Include="..\MyObjects.NHibernate\MyObjects.NHibernate.csproj" />
       <ProjectReference Include="..\MyObjects.Testing.NHibernate\MyObjects.Testing.NHibernate.csproj" />
       <ProjectReference Include="..\MyObjects.Testing\MyObjects.Testing.csproj" />

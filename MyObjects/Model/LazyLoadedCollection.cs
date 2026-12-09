@@ -63,7 +63,7 @@ public class LazyLoadedCollection<T> : List<T>, ILazyLoadedCollection<T>
     }
     
     private IQueryable<T>? innerQueryable;
-    private IQueryable<T> InnerQueryable => this.innerQueryable ??= this.AsQueryable();
+    private IQueryable<T> InnerQueryable => this.innerQueryable ??= new EnumerableQuery<T>(this);
     
     public Type ElementType => this.InnerQueryable.ElementType;
     public Expression Expression => this.InnerQueryable.Expression;

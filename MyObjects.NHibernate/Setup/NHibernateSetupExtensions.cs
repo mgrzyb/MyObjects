@@ -12,10 +12,6 @@ public static class NHibernateSetupExtensions
         IPersistenceStrategy persistenceStrategy,
         Action<NHibernateConfigurationBuilder>? configure = null)
     {
-        var configurationBuilder = new NHibernateConfigurationBuilder(persistenceStrategy);
-
-        configure?.Invoke(configurationBuilder);
-
         var builder = myObjectsRegistration.Builder;
 
         builder.RegisterAggregateService(typeof(CommandHandlerWithAdvancedSession<global::NHibernate.ISession>.IDependencies));
@@ -23,13 +19,21 @@ public static class NHibernateSetupExtensions
         
         builder.Register(c =>
             {
+                var configurationBuilder = new NHibernateConfigurationBuilder(persistenceStrategy);
+
+                configure?.Invoke(configurationBuilder);
+
                 foreach (var assembly in myObjectsRegistration.Assemblies)
                 {
                     configurationBuilder.AddEntitiesFromAssembly(assembly);
                 }
 
                 configurationBuilder.AddEntities(myObjectsRegistration.EntityTypes);
-                
+
+                var valueProtector = c.ResolveOptional<IValueProtector>();
+                if (valueProtector != null)
+                    configurationBuilder.UseValueProtector(valueProtector);
+
                 return configurationBuilder.Build().BuildSessionFactory();
             })
             .SingleInstance();

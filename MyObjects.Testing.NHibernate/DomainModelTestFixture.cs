@@ -16,6 +16,6 @@ public class NHibernateDomainModelTestFixture : DomainModelTestFixture<global::N
 
     protected override void ConfigureMyObjects(MyObjectsRegistration registration)
     {
-        registration.UseNHibernate(new TestPersistenceStrategy());
+        registration.UseNHibernate(new TestPersistenceStrategy(), builder => builder.UseValueProtector(new TestValueProtector()));
     }
 }

@@ -21,6 +21,10 @@ public class NHibernateIntegrationTestFixture : IntegrationTestFixtureBase<globa
     
     protected override void ConfigureMyObjects(MyObjectsRegistration config)
     {
-        config.UseNHibernate(new TestPersistenceStrategy(), this.config);
+        config.UseNHibernate(new TestPersistenceStrategy(), builder =>
+        {
+            builder.UseValueProtector(new TestValueProtector());
+            this.config(builder);
+        });
     }
 }

@@ -14,6 +14,7 @@ namespace MyObjects.NHibernate
         private readonly List<Type> modelTypes = new List<Type>();
         private readonly ModelMappingConventions modelMappingConventions = new ModelMappingConventions();
         private readonly IPersistenceStrategy persistenceStrategy;
+        private IValueProtector? valueProtector;
 
         public NHibernateConfigurationBuilder(IPersistenceStrategy persistenceStrategy)
         {
@@ -56,6 +57,12 @@ namespace MyObjects.NHibernate
             return this;
         }
         
+        public NHibernateConfigurationBuilder UseValueProtector(IValueProtector protector)
+        {
+            this.valueProtector = protector;
+            return this;
+        }
+
         public Configuration Build()
         {
             var cfg = new Configuration();
@@ -64,7 +71,29 @@ namespace MyObjects.NHibernate
             cfg.AddMapping(this.BuildModelMapping());
             this.persistenceStrategy.ApplyTo(cfg);
             CreateForeignKeysForReferenceProperties(cfg);
+            this.InjectValueProtector(cfg);
             return cfg;
+        }
+
+        private void InjectValueProtector(Configuration cfg)
+        {
+            var protectedTypes = cfg.ClassMappings
+                .SelectMany(m => m.PropertyIterator)
+                .Select(p => p.Type)
+                .OfType<CustomType>()
+                .Select(t => t.UserType)
+                .OfType<IProtectedValueUserType>()
+                .ToList();
+
+            if (protectedTypes.Count == 0)
+                return;
+
+            if (this.valueProtector == null)
+                throw new InvalidOperationException(
+                    $"The model contains protected values (IProtectedOpaqueString<T>) but no {nameof(IValueProtector)} was configured.");
+
+            foreach (var protectedType in protectedTypes)
+                protectedType.Protector = this.valueProtector;
         }
 
         private static void CreateForeignKeysForReferenceProperties(Configuration cfg)
@@ -114,9 +143,20 @@ namespace MyObjects.NHibernate
                 this.modelMappingConventions.AddUserType(typeof(Reference<>).MakeGenericType(r), typeof(ReferenceUserType<>).MakeGenericType(r));
             }
             
+            var protectedOpaqueStringTypes = this.modelAssemblies
+                .SelectMany(a => a.GetTypes())
+                .Where(t => typeof(IProtectedOpaqueString<>).MakeGenericType(t).IsAssignableFrom(t))
+                .ToHashSet();
+
+            foreach (var protectedValueType in protectedOpaqueStringTypes)
+            {
+                this.modelMappingConventions.AddUserType(protectedValueType, typeof(ProtectedOpaqueStringUserType<>).MakeGenericType(protectedValueType));
+            }
+
             var opaqueStringTypes = this.modelAssemblies
                 .SelectMany(a => a.GetTypes())
                 .Where(t => typeof(IOpaqueString<>).MakeGenericType(t).IsAssignableFrom(t))
+                .Where(t => !protectedOpaqueStringTypes.Contains(t))
                 .ToHashSet();
 
             foreach (var stringValueType in opaqueStringTypes)

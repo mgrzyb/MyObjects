@@ -8,14 +8,18 @@ namespace MyObjects.Identity
         public Username Username { get; set; }
         public string Password { get; set; }
 
+        /// <summary>TOTP code; required only when two-factor authentication is enabled.</summary>
+        public string? TwoFactorCode { get; set; }
+
         public UsernameAndPasswordCredentials()
         {
         }
 
-        public UsernameAndPasswordCredentials(Username username, string password)
+        public UsernameAndPasswordCredentials(Username username, string password, string? twoFactorCode = null)
         {
             this.Username = username;
             this.Password = password;
+            this.TwoFactorCode = twoFactorCode;
         }
         
         public Expression<Func<T, bool>> GetPrincipalPredicate<T>() where T: IHasIdentity

@@ -30,7 +30,7 @@ public class AuthenticateUser : Command<Reference<User>?>
                 return null;
 
             var result = await user.Identity.VerifyCredentials(command.Credentials);
-            if (!result)
+            if (result != AuthenticationResult.Succeeded)
                 return null;
             
             return user.GetReference();

@@ -3,6 +3,7 @@ using Autofac;
 using Autofac.Core;
 using Autofac.Extensions.DependencyInjection.AzureFunctions;
 using Azure.Storage.Queues;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Azure.Functions.Extensions.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -64,6 +65,10 @@ public class Startup : FunctionsStartup
         
         builder.RegisterModule(new HttpFunctionsModule(typeof(Api.SalesOrderFunctions).Assembly));
         
+        builder.Register(_ => new DataProtectionValueProtector(DataProtectionProvider.Create("MyObjects.Demo")))
+            .As<IValueProtector>()
+            .SingleInstance();
+
         builder.RegisterType<NumberSequence>().AsImplementedInterfaces().SingleInstance();
 
         builder.RegisterType<EmailSender>().AsImplementedInterfaces();
