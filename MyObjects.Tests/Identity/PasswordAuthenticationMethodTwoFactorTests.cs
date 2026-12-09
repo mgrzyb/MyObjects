@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using System.Web;
+using Microsoft.Extensions.Time.Testing;
 using MyObjects.Identity;
 using NUnit.Framework;
 
@@ -20,13 +21,18 @@ public class PasswordAuthenticationMethodTwoFactorTests
         return Base32.Decode(query["secret"]!);
     }
 
-    private static long CurrentStep => Totp.GetTimeStep(DateTimeOffset.UtcNow);
+    private FakeTimeProvider time = null!;
 
-    private static (PasswordAuthenticationMethod method, byte[] secret) MethodWithTwoFactor()
+    [SetUp]
+    public void SetUp() => this.time = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+
+    private long CurrentStep => Totp.GetTimeStep(this.time.GetUtcNow());
+
+    private (PasswordAuthenticationMethod method, byte[] secret) MethodWithTwoFactor()
     {
         var method = new PasswordAuthenticationMethod(Password);
         var secret = SecretFromUri(method.BeginTwoFactorSetup("Issuer", "user"));
-        Assert.That(method.ConfirmTwoFactorSetup(Totp.ComputeCode(secret, CurrentStep)), Is.True);
+        Assert.That(method.ConfirmTwoFactorSetup(Totp.ComputeCode(secret, CurrentStep), this.time), Is.True);
         return (method, secret);
     }
 
@@ -35,7 +41,7 @@ public class PasswordAuthenticationMethodTwoFactorTests
     {
         var method = new PasswordAuthenticationMethod(Password);
 
-        Assert.That(await method.VerifyCredentials(Creds()), Is.EqualTo(AuthenticationResult.Succeeded));
+        Assert.That(await method.VerifyCredentials(Creds(), this.time), Is.EqualTo(AuthenticationResult.Succeeded));
         Assert.That(method.IsTwoFactorEnabled(), Is.False);
     }
 
@@ -44,7 +50,7 @@ public class PasswordAuthenticationMethodTwoFactorTests
     {
         var (method, secret) = MethodWithTwoFactor();
 
-        var result = await method.VerifyCredentials(Creds("wrong", Totp.ComputeCode(secret, CurrentStep + 1)));
+        var result = await method.VerifyCredentials(Creds("wrong", Totp.ComputeCode(secret, CurrentStep + 1)), this.time);
 
         Assert.That(result, Is.EqualTo(AuthenticationResult.Failed));
     }
@@ -56,7 +62,7 @@ public class PasswordAuthenticationMethodTwoFactorTests
         method.BeginTwoFactorSetup("Issuer", "user");
 
         Assert.That(method.IsTwoFactorEnabled(), Is.False);
-        Assert.That(await method.VerifyCredentials(Creds()), Is.EqualTo(AuthenticationResult.Succeeded));
+        Assert.That(await method.VerifyCredentials(Creds(), this.time), Is.EqualTo(AuthenticationResult.Succeeded));
     }
 
     [Test]
@@ -66,7 +72,7 @@ public class PasswordAuthenticationMethodTwoFactorTests
         var secret = SecretFromUri(method.BeginTwoFactorSetup("Issuer", "user"));
         var wrongCode = Totp.ComputeCode(secret, CurrentStep + 5);
 
-        Assert.That(method.ConfirmTwoFactorSetup(wrongCode), Is.False);
+        Assert.That(method.ConfirmTwoFactorSetup(wrongCode, this.time), Is.False);
         Assert.That(method.IsTwoFactorEnabled(), Is.False);
     }
 
@@ -74,7 +80,7 @@ public class PasswordAuthenticationMethodTwoFactorTests
     public void Confirm_without_pending_setup_fails()
     {
         var method = new PasswordAuthenticationMethod(Password);
-        Assert.That(method.ConfirmTwoFactorSetup("123456"), Is.False);
+        Assert.That(method.ConfirmTwoFactorSetup("123456", this.time), Is.False);
     }
 
     [Test]
@@ -83,7 +89,7 @@ public class PasswordAuthenticationMethodTwoFactorTests
         var (method, _) = MethodWithTwoFactor();
 
         Assert.That(method.IsTwoFactorEnabled(), Is.True);
-        Assert.That(await method.VerifyCredentials(Creds()), Is.EqualTo(AuthenticationResult.TwoFactorRequired));
+        Assert.That(await method.VerifyCredentials(Creds(), this.time), Is.EqualTo(AuthenticationResult.TwoFactorRequired));
     }
 
     [Test]
@@ -91,7 +97,7 @@ public class PasswordAuthenticationMethodTwoFactorTests
     {
         var (method, secret) = MethodWithTwoFactor();
 
-        var result = await method.VerifyCredentials(Creds(code: Totp.ComputeCode(secret, CurrentStep + 5)));
+        var result = await method.VerifyCredentials(Creds(code: Totp.ComputeCode(secret, CurrentStep + 5)), this.time);
 
         Assert.That(result, Is.EqualTo(AuthenticationResult.Failed));
     }
@@ -103,8 +109,8 @@ public class PasswordAuthenticationMethodTwoFactorTests
         // The confirmation consumed the current step, so use the next one (still inside the drift window).
         var code = Totp.ComputeCode(secret, CurrentStep + 1);
 
-        Assert.That(await method.VerifyCredentials(Creds(code: code)), Is.EqualTo(AuthenticationResult.Succeeded));
-        Assert.That(await method.VerifyCredentials(Creds(code: code)), Is.EqualTo(AuthenticationResult.Failed), "replay");
+        Assert.That(await method.VerifyCredentials(Creds(code: code), this.time), Is.EqualTo(AuthenticationResult.Succeeded));
+        Assert.That(await method.VerifyCredentials(Creds(code: code), this.time), Is.EqualTo(AuthenticationResult.Failed), "replay");
     }
 
     [Test]
@@ -113,9 +119,9 @@ public class PasswordAuthenticationMethodTwoFactorTests
         var method = new PasswordAuthenticationMethod(Password);
         var secret = SecretFromUri(method.BeginTwoFactorSetup("Issuer", "user"));
         var code = Totp.ComputeCode(secret, CurrentStep);
-        Assert.That(method.ConfirmTwoFactorSetup(code), Is.True);
+        Assert.That(method.ConfirmTwoFactorSetup(code, this.time), Is.True);
 
-        Assert.That(await method.VerifyCredentials(Creds(code: code)), Is.EqualTo(AuthenticationResult.Failed));
+        Assert.That(await method.VerifyCredentials(Creds(code: code), this.time), Is.EqualTo(AuthenticationResult.Failed));
     }
 
     [Test]
@@ -126,6 +132,6 @@ public class PasswordAuthenticationMethodTwoFactorTests
         method.DisableTwoFactor();
 
         Assert.That(method.IsTwoFactorEnabled(), Is.False);
-        Assert.That(await method.VerifyCredentials(Creds()), Is.EqualTo(AuthenticationResult.Succeeded));
+        Assert.That(await method.VerifyCredentials(Creds(), this.time), Is.EqualTo(AuthenticationResult.Succeeded));
     }
 }

@@ -1,4 +1,5 @@
-﻿using System.Threading;
+﻿using System;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace MyObjects
@@ -11,14 +12,18 @@ namespace MyObjects
     public abstract class DomainEventHandler
     {
         protected ISession Session { get; }
+        protected TimeProvider TimeProvider { get; }
+
         protected DomainEventHandler(IDependencies dependencies)
         {
             this.Session = dependencies.Session;
+            this.TimeProvider = dependencies.TimeProvider;
         }
 
         public interface IDependencies
         {
             ISession Session { get; }
+            TimeProvider TimeProvider { get; }
         }
     }
 
@@ -46,15 +51,18 @@ namespace MyObjects
     public class DomainEventHandlerWithAdvancedSession<TAdvancedSession>
     {
         protected ISession<TAdvancedSession> Session { get; }
+        protected TimeProvider TimeProvider { get; }
 
         protected DomainEventHandlerWithAdvancedSession(IDependencies dependencies)
         {
             this.Session = dependencies.Session;
+            this.TimeProvider = dependencies.TimeProvider;
         }
 
         public interface IDependencies
         {
             ISession<TAdvancedSession> Session { get; }
+            TimeProvider TimeProvider { get; }
         }
     }
 

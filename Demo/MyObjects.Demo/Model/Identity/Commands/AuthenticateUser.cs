@@ -29,7 +29,7 @@ public class AuthenticateUser : Command<Reference<User>?>
             if (user == null)
                 return null;
 
-            var result = await user.Identity.VerifyCredentials(command.Credentials);
+            var result = await user.Identity.VerifyCredentials(command.Credentials, this.TimeProvider);
             if (result != AuthenticationResult.Succeeded)
                 return null;
             

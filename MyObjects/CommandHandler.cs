@@ -1,4 +1,5 @@
-﻿using System.Threading;
+﻿using System;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace MyObjects
@@ -14,13 +15,17 @@ namespace MyObjects
         protected CommandHandlerBase(IDependencies dependencies)
         {
             Session = dependencies.Session;
+            TimeProvider = dependencies.TimeProvider;
         }
 
         protected ISession Session { get; }
 
+        protected TimeProvider TimeProvider { get; }
+
         public interface IDependencies
         {
             ISession Session { get; }
+            TimeProvider TimeProvider { get; }
         }
     }
 
@@ -70,15 +75,18 @@ namespace MyObjects
     public abstract class CommandHandlerWithAdvancedSession<TAdvancedSession>
     {
         protected readonly ISession<TAdvancedSession> Session;
+        protected readonly TimeProvider TimeProvider;
 
         protected CommandHandlerWithAdvancedSession(IDependencies dependencies)
         {
             this.Session = dependencies.Session;
+            this.TimeProvider = dependencies.TimeProvider;
         }
 
         public interface IDependencies
         {
             ISession<TAdvancedSession> Session { get; }
+            TimeProvider TimeProvider { get; }
         }
     }
 

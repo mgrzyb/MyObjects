@@ -37,7 +37,7 @@ namespace MyObjects.Identity
             this.PasswordHash = this.passwordHasher.HashPassword(this, newPassword);
         }
 
-        public virtual Task<AuthenticationResult> VerifyCredentials(UsernameAndPasswordCredentials credentials)
+        public virtual Task<AuthenticationResult> VerifyCredentials(UsernameAndPasswordCredentials credentials, TimeProvider timeProvider)
         {
             if (!this.VerifyPassword(credentials.Password))
                 return Task.FromResult(AuthenticationResult.Failed);
@@ -48,7 +48,7 @@ namespace MyObjects.Identity
             if (string.IsNullOrWhiteSpace(credentials.TwoFactorCode))
                 return Task.FromResult(AuthenticationResult.TwoFactorRequired);
 
-            return Task.FromResult(this.VerifyTwoFactorCode(this.TwoFactorSecret, credentials.TwoFactorCode)
+            return Task.FromResult(this.VerifyTwoFactorCode(this.TwoFactorSecret, credentials.TwoFactorCode, timeProvider)
                 ? AuthenticationResult.Succeeded
                 : AuthenticationResult.Failed);
         }
@@ -68,12 +68,12 @@ namespace MyObjects.Identity
             return Totp.BuildOtpAuthUri(issuer, accountName, this.PendingTwoFactorSecret.GetBytes());
         }
 
-        public virtual bool ConfirmTwoFactorSetup(string code)
+        public virtual bool ConfirmTwoFactorSetup(string code, TimeProvider timeProvider)
         {
             if (this.PendingTwoFactorSecret == null)
                 return false;
 
-            if (!Totp.TryVerify(this.PendingTwoFactorSecret.GetBytes(), code, DateTimeOffset.UtcNow, null, out var step))
+            if (!Totp.TryVerify(this.PendingTwoFactorSecret.GetBytes(), code, timeProvider.GetUtcNow(), null, out var step))
                 return false;
 
             this.TwoFactorSecret = this.PendingTwoFactorSecret;
@@ -93,18 +93,18 @@ namespace MyObjects.Identity
         /// Creates a single-use, 10 minute password reset token. Only its SHA-256 hash is stored;
         /// the returned plaintext token must be delivered to the user (e.g. in a reset link).
         /// </summary>
-        public virtual string CreatePasswordResetToken()
+        public virtual string CreatePasswordResetToken(TimeProvider timeProvider)
         {
             var token = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
             this.PasswordResetTokenHash = HashPasswordResetToken(token);
-            this.PasswordResetTokenExpiration = DateTimeOffset.UtcNow.AddMinutes(10);
+            this.PasswordResetTokenExpiration = timeProvider.GetUtcNow().AddMinutes(10);
 
             return token;
         }
 
-        public virtual bool ConsumePasswordResetToken(string token)
+        public virtual bool ConsumePasswordResetToken(string token, TimeProvider timeProvider)
         {
-            if (this.PasswordResetTokenHash == null || this.PasswordResetTokenExpiration < DateTimeOffset.UtcNow)
+            if (this.PasswordResetTokenHash == null || this.PasswordResetTokenExpiration < timeProvider.GetUtcNow())
                 return false;
 
             var expected = Encoding.ASCII.GetBytes(this.PasswordResetTokenHash);
@@ -138,9 +138,9 @@ namespace MyObjects.Identity
             return result == PasswordVerificationResult.Success;
         }
 
-        private bool VerifyTwoFactorCode(TotpSecret secret, string code)
+        private bool VerifyTwoFactorCode(TotpSecret secret, string code, TimeProvider timeProvider)
         {
-            if (!Totp.TryVerify(secret.GetBytes(), code, DateTimeOffset.UtcNow, this.LastUsedTotpTimeStep, out var step))
+            if (!Totp.TryVerify(secret.GetBytes(), code, timeProvider.GetUtcNow(), this.LastUsedTotpTimeStep, out var step))
                 return false;
 
             this.LastUsedTotpTimeStep = step;

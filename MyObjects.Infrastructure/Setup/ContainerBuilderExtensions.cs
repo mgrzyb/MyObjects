@@ -14,6 +14,9 @@ public static class ContainerBuilderExtensions
         builder.RegisterDecorator<EventEmittingSessionDecorator, ISession>();
         builder.RegisterGenericDecorator(typeof(EventEmittingSessionDecorator<>), typeof(ISession<>));
 
+        // Apps and test fixtures may register their own TimeProvider; this default does not override it.
+        builder.RegisterInstance(TimeProvider.System).As<TimeProvider>().SingleInstance().PreserveExistingDefaults();
+
         builder.RegisterAggregateService(typeof(CommandHandlerBase.IDependencies));
         builder.RegisterAggregateService(typeof(DomainEventHandler.IDependencies));
 

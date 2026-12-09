@@ -15,7 +15,7 @@ public class UserPasswordResetTests : DomainModelTestFixture
         return Given(async s =>
         {
             var identity = new UserIdentity(new UsernameAndPasswordCredentials(Username.CreateOrThrow("user"), "password"));
-            var token = (await identity.GetPasswordAuthenticationMethod()).CreatePasswordResetToken();
+            var token = (await identity.GetPasswordAuthenticationMethod()).CreatePasswordResetToken(this.Time);
             var userRef = await s.Save(new User(identity, EmailAddress.ParseOrThrow("elo@melo.com")));
             return (userRef, token);
         });
@@ -36,7 +36,7 @@ public class UserPasswordResetTests : DomainModelTestFixture
             Assert.That(user!.GetReference(), Is.EqualTo(userRef));
 
             var passwordMethod = await user.Identity.GetPasswordAuthenticationMethod();
-            Assert.That(passwordMethod.ConsumePasswordResetToken(token), Is.True);
+            Assert.That(passwordMethod.ConsumePasswordResetToken(token, this.Time), Is.True);
         });
     }
 

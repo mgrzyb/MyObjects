@@ -4,5 +4,6 @@ public enum AuthenticationResult
 {
     Failed,
     Succeeded,
-    TwoFactorRequired
+    TwoFactorRequired,
+    LockedOut
 }
