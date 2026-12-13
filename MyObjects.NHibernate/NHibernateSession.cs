@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using NHibernate.Linq;
@@ -11,11 +12,26 @@ namespace MyObjects.NHibernate
     
     public class NHibernateSession : ISession, IDisposable
     {
+        private static readonly ConcurrentDictionary<Type, bool> MappedTypes = new();
+
         private readonly global::NHibernate.ISession session;
 
         public NHibernateSession(global::NHibernate.ISession session)
         {
             this.session = session;
+        }
+
+        /// <summary>
+        /// Rejects types NHibernate does not map, such as "...Base" classes and interfaces. Querying one makes
+        /// NHibernate search each mapped subclass's table, and those tables number their ids independently,
+        /// so a lookup by id can return rows of the wrong type.
+        /// </summary>
+        private void EnsureMapped<T>()
+        {
+            var isMapped = MappedTypes.GetOrAdd(typeof(T),
+                t => this.session.SessionFactory.GetClassMetadata(t) != null);
+            if (!isMapped)
+                throw new UnmappedEntityTypeException(typeof(T));
         }
 
         public async Task<Reference<T>> Save<T>(T entity) where T : AggregateRoot
@@ -31,6 +47,7 @@ namespace MyObjects.NHibernate
 
         public async Task<T> Resolve<T>(Reference<T> entityRef) where T : IEntity
         {
+            this.EnsureMapped<T>();
             if (entityRef == Reference<T>.Invalid)
                 throw new InvalidReferenceException(entityRef);
                 
@@ -60,8 +77,12 @@ namespace MyObjects.NHibernate
         
         public async Task<IReadOnlyList<T>> TryResolveMany<T>(IEnumerable<Reference<T>> entityRefs) where T : IEntity
         {
-
-            var ids = entityRefs.Select(r => r.Id).ToArray();
+            // Checked before the empty shortcut, so a wrong type fails even when the list happens to be empty.
+            this.EnsureMapped<T>();
+            if (entityRefs.Any() == false)
+                return [];
+            
+            var ids = entityRefs.Where(r => r != Reference<T>.Invalid).Select(r => r.Id).ToArray();
             var result = await this.session.Query<T>()
                 .Where(e => ids.Contains(e.Id))
                 .ToListAsync();
@@ -77,6 +98,10 @@ namespace MyObjects.NHibernate
 
         public async Task<T?> TryResolve<T>(Reference<T> entityRef) where T : IEntity
         {
+            this.EnsureMapped<T>();
+            if (entityRef == Reference<T>.Invalid)
+                return default(T);
+            
             return await this.session.GetAsync<T>(entityRef.Id);
         }
         
@@ -90,6 +115,7 @@ namespace MyObjects.NHibernate
 
         public IQueryable<T> Query<T>() where T : IEntity
         {
+            this.EnsureMapped<T>();
             return this.session.Query<T>();
         }
 

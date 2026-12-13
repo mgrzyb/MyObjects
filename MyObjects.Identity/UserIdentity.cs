@@ -111,6 +111,12 @@ namespace MyObjects.Identity
 
             return passwordMethod.ConsumePasswordResetToken(token);
         }
+
+        public virtual void ChangeUsername(string newUsername)
+        {
+            this.Username = newUsername;
+            this.NormalizedUsername = NormalizeUsername(newUsername);
+        }
     }
 
     public interface IAuthenticationMethod<T>

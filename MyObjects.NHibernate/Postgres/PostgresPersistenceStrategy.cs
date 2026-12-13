@@ -30,8 +30,16 @@ public class PostgresPersistenceStrategy(string connectionString, SchemaAutoActi
             properties.Driver<NpgsqlDriver>();
             properties.Dialect<ModernPostgreSQLDialect>();
             properties.SchemaAction = schemaAction;
-            properties.ConnectionString = connectionString;
+            properties.ConnectionString = WithUtcSessionTimeZone(connectionString);
         });
+    }
+    
+    private static string WithUtcSessionTimeZone(string connectionString)
+    {
+        if (connectionString.Contains("Timezone", StringComparison.OrdinalIgnoreCase))
+            return connectionString;
+
+        return connectionString.TrimEnd(';') + ";Timezone=UTC";
     }
 }
 

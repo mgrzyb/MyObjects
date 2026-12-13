@@ -1,10 +1,10 @@
 using System;
-using System.Collections.Generic;
 using System.Reflection;
 using System.Threading.Tasks;
 using Autofac;
-using Autofac.Core;
 using MediatR;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using MyObjects.Demo.Functions;
 using MyObjects.Infrastructure;
 using MyObjects.Infrastructure.Setup;
@@ -25,6 +25,9 @@ public abstract class IntegrationTestFixtureBase<TAdvancedSession> : ContainerBa
 
     protected override IContainer CreateContainer(ContainerBuilder builder)
     {
+        builder.RegisterInstance(NullLogger.Instance).AsImplementedInterfaces().SingleInstance();
+        builder.RegisterGeneric(typeof(NullLogger<>)).As(typeof(ILogger<>)).SingleInstance();
+        
         this.SetupMyObjectsRegistration(builder.AddMyObjects(this.assemblies)
                 .UseDomainEventBus()
                 .UseDurableTasks())
