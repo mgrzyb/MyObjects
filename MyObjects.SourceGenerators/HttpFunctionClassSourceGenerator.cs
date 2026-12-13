@@ -51,6 +51,16 @@ internal enum FunctionParameterBindingKind
 [Generator]
 public class HttpFunctionClassSourceGenerator : ISourceGenerator
 {
+#pragma warning disable RS2008 // No analyzer release tracking: this generator is not shipped as a package.
+    private static readonly DiagnosticDescriptor NonPartialFunctionClass = new(
+        id: "MYOBJ001",
+        title: "HTTP function class must be partial",
+        messageFormat: "'{0}' has [Route] methods but is not partial, so no Azure Functions are generated for them and the routes return 404. Declare it 'partial'.",
+        category: "MyObjects.Functions",
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+#pragma warning restore RS2008
+
     public void Initialize(GeneratorInitializationContext context)
     {
         /*
@@ -65,6 +75,16 @@ public class HttpFunctionClassSourceGenerator : ISourceGenerator
     {
         if (context.SyntaxReceiver is not PartialFunctionClassReceiver receiver)
             return;
+
+        // The generated functions are added to the class as another partial declaration. Without
+        // `partial` none are generated, so the routes silently 404 at runtime: fail the build instead.
+        foreach (var declarationSyntax in receiver.NonPartialClassDeclarationSyntax)
+        {
+            context.ReportDiagnostic(Diagnostic.Create(
+                NonPartialFunctionClass,
+                declarationSyntax.Identifier.GetLocation(),
+                declarationSyntax.Identifier.Text));
+        }
 
         try
         {
@@ -177,6 +197,8 @@ public class HttpFunctionClassSourceGenerator : ISourceGenerator
             if (route.Contains($"{{{p.Name}}}"))
                 return FunctionParameterBindingKind.Url;
             if (new[] { "String", "int32", "decimal", "Reference" }.Contains(p.Type.Name))
+                return FunctionParameterBindingKind.Query;
+            if (p.Type is INamedTypeSymbol { Name: "Nullable" } nullable && nullable.TypeArguments[0].Name == "Int32")
                 return FunctionParameterBindingKind.Query;
             
             return FunctionParameterBindingKind.Resolved;
@@ -337,7 +359,7 @@ public partial class {classSymbol.GetName()}
                     case "nullable":
                         switch (targetType.TypeArguments[0].Name.ToLower())
                         {
-                            case "Int32":
+                            case "int32":
                                 return $"string.IsNullOrEmpty({value}?.ToString()) ? null : int.Parse({value})";
                             default:
                                 return value;
@@ -360,7 +382,7 @@ public partial class {classSymbol.GetName()}
     private static IEnumerable<HttpFunctionReturnValue> GetHttpFunctionReturnValues(IEnumerable<ITypeSymbol> returnTypes)
     {
 
-        return returnTypes.Select(t =>
+        return returnTypes.Where(t => t.Name != "Http40X").Select(t =>
         {
             switch (t)
             {
@@ -447,23 +469,24 @@ public partial class {classSymbol.GetName()}
 public class PartialFunctionClassReceiver : ISyntaxReceiver
 {
     public IList<ClassDeclarationSyntax> ClassDeclarationSyntax = new List<ClassDeclarationSyntax>();
-    
+
+    // Function classes the generator cannot extend because they are not partial.
+    public IList<ClassDeclarationSyntax> NonPartialClassDeclarationSyntax = new List<ClassDeclarationSyntax>();
+
     public void OnVisitSyntaxNode(SyntaxNode syntaxNode)
     {
-        if (syntaxNode is ClassDeclarationSyntax classDeclarationSyntax)
-        {
-            if (classDeclarationSyntax.Modifiers.Any(m => m.IsKind(SyntaxKind.PartialKeyword)))
-            {
-                if (classDeclarationSyntax.BaseList?.Types.Any(t => t.ToString().StartsWith("HttpFunctions")) == true)
-                {
-                    if (classDeclarationSyntax.Members.Any(m => m.IsKind(SyntaxKind.MethodDeclaration)
-                                                                && m.AttributeLists.SelectMany(l => l.Attributes)
-                                                                    .Any(a => a.Name.ToString() == "Route")))
-                    {
-                        this.ClassDeclarationSyntax.Add(classDeclarationSyntax);
-                    }
-                }
-            }
-        }
+        if (syntaxNode is not ClassDeclarationSyntax classDeclarationSyntax)
+            return;
+        if (classDeclarationSyntax.BaseList?.Types.Any(t => t.ToString().StartsWith("HttpFunctions")) != true)
+            return;
+        if (!classDeclarationSyntax.Members.Any(m => m.IsKind(SyntaxKind.MethodDeclaration)
+                                                     && m.AttributeLists.SelectMany(l => l.Attributes)
+                                                         .Any(a => a.Name.ToString() == "Route")))
+            return;
+
+        if (classDeclarationSyntax.Modifiers.Any(m => m.IsKind(SyntaxKind.PartialKeyword)))
+            this.ClassDeclarationSyntax.Add(classDeclarationSyntax);
+        else
+            this.NonPartialClassDeclarationSyntax.Add(classDeclarationSyntax);
     }
 }

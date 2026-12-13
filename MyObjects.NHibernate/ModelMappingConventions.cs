@@ -76,8 +76,10 @@ namespace MyObjects.NHibernate
                 customizer.Column(mapper => mapper.Name(member.ToColumnName() + "Id"));
                 customizer.ForeignKey(
                     $"FK_{member.GetContainerEntity(inspector).Name.ToUpper()}_{member.LocalMember.Name.ToUpper()}");
-                customizer.Index(
-                    ($"IDX_{member.GetContainerEntity(inspector).Name.ToUpper()}_{member.LocalMember.Name.ToUpper()}"));
+                var referenceIndexKey = member.LocalMember.GetCustomAttribute<IndexAttribute>()?.Key;
+                customizer.Index(string.IsNullOrEmpty(referenceIndexKey)
+                    ? $"IDX_{member.GetContainerEntity(inspector).Name.ToUpper()}_{member.LocalMember.Name.ToUpper()}"
+                    : $"IDX_{referenceIndexKey.ToUpper()}");
 
                 if (member.LocalMember.GetPropertyOrFieldType().IsSubclassOf(typeof(AggregateRoot)) == false)
                     customizer.Cascade(Cascade.Persist);
@@ -93,6 +95,12 @@ namespace MyObjects.NHibernate
                     {
                         customizer.Unique(true);
                     }
+                }
+                
+                var fetchAttribute = member.LocalMember.GetCustomAttribute<FetchAttribute>();
+                if (fetchAttribute != null)
+                {
+                    customizer.Fetch(fetchAttribute.Kind);
                 }
             };
 
@@ -135,8 +143,9 @@ namespace MyObjects.NHibernate
                 var indexAttribute = member.LocalMember.GetCustomAttribute<IndexAttribute>();
                 if (indexAttribute != null)
                 {
-                    customizer.Index(
-                        $"IDX_{member.GetContainerEntity(inspector).Name.ToUpper()}_{columnName.ToUpper()}");
+                    customizer.Index(string.IsNullOrEmpty(indexAttribute.Key)
+                        ? $"IDX_{member.GetContainerEntity(inspector).Name.ToUpper()}_{columnName.ToUpper()}"
+                        : $"IDX_{indexAttribute.Key.ToUpper()}");
                 }
 
                 if (this.userTypes.TryGetValue(memberType, out var userType))

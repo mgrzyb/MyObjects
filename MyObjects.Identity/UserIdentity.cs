@@ -176,5 +176,11 @@ namespace MyObjects.Identity
 
             return passwordMethod;
         }
+
+        public virtual void ChangeUsername(string newUsername)
+        {
+            this.Username = newUsername;
+            this.NormalizedUsername = NormalizedUserIdentifier.CreateOrThrow(newUsername);
+        }
     }
 }

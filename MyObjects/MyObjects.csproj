@@ -20,4 +20,8 @@
     <ItemGroup>
       <Folder Include="Commands\" />
     </ItemGroup>
+
+    <ItemGroup>
+      <None Remove="Reference.cs.bak" />
+    </ItemGroup>
 </Project>

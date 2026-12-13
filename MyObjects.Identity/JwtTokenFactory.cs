@@ -14,7 +14,7 @@ public interface IJwtTokenFactory
     (string token, TimeSpan expiration) CreateToken(ClaimsIdentity subject);
 }
 
-public class JwtTokenFactory(byte[] signingKey) : IJwtTokenValidator, IJwtTokenFactory
+public class JwtTokenFactory(string issuer, byte[] signingKey) : IJwtTokenValidator, IJwtTokenFactory
 {
     private readonly JwtSecurityTokenHandler tokenHandler = new JwtSecurityTokenHandler()
     {
@@ -30,6 +30,7 @@ public class JwtTokenFactory(byte[] signingKey) : IJwtTokenValidator, IJwtTokenF
             SigningCredentials = new SigningCredentials(
                 new SymmetricSecurityKey(signingKey),
                 SecurityAlgorithms.HmacSha256),
+            Issuer = issuer,
             Subject = subject
         });
 
@@ -44,7 +45,8 @@ public class JwtTokenFactory(byte[] signingKey) : IJwtTokenValidator, IJwtTokenF
             return this.tokenHandler.ValidateToken(tokenString, new TokenValidationParameters
             {
                 ValidateAudience = false,
-                ValidateIssuer = false,
+                ValidateIssuer = true,
+                ValidIssuer = issuer,
                 IssuerSigningKey = new SymmetricSecurityKey(signingKey)
             }, out _);
         }

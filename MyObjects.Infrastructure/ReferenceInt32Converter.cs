@@ -58,4 +58,14 @@ internal class ReferenceStringConverterImpl<T> : JsonConverter<Reference<T>> whe
     {
         writer.WriteStringValue(value.ToString());
     }
+
+    public override Reference<T> ReadAsPropertyName(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        return Reference<T>.Parse(reader.GetString());
+    }
+
+    public override void WriteAsPropertyName(Utf8JsonWriter writer, Reference<T> value, JsonSerializerOptions options)
+    {
+        writer.WritePropertyName(value.ToString());
+    }
 }

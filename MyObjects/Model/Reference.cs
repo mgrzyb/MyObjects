@@ -25,7 +25,8 @@ namespace MyObjects
             protected init { this.id = value; }
         }
         
-        public Type EntityType => this.Entity != null ? this.Entity.GetEntityType() : typeof(TEntity);
+        private Type? entityType = null;
+        public Type EntityType => this.Entity?.GetEntityType() ?? this.entityType ?? typeof(TEntity);
 
         protected readonly TEntity? Entity;
         
@@ -50,6 +51,7 @@ namespace MyObjects
                 this.id = entity.Id.Id;
             else
                 this.Entity = entity;
+            this.entityType = entity.GetEntityType();
         }
         
         public override int GetHashCode()
