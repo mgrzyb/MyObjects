@@ -22,7 +22,7 @@ public class UserIdentityLockoutTests
 
     private static UserIdentity NewIdentity() => new(Creds());
 
-    private Task<AuthenticationResult> Verify(UserIdentity identity, string password = Password, string? code = null, LockoutPolicy? policy = null)
+    private Task<(AuthenticationResult, AuthenticationMethod)> Verify(UserIdentity identity, string password = Password, string? code = null, LockoutPolicy? policy = null)
         => identity.VerifyCredentials(Creds(password, code), this.time, policy);
 
     private async Task FailTimes(UserIdentity identity, int count)
@@ -39,7 +39,7 @@ public class UserIdentityLockoutTests
         for (var i = 1; i < Policy.MaxFailedAttempts; i++)
         {
             Assert.That(await Verify(identity, "wrong"), Is.EqualTo(AuthenticationResult.Failed));
-            Assert.That(identity.AccessFailedCount, Is.EqualTo(i));
+            Assert.That(identity.FailedVerificationAttempts, Is.EqualTo(i));
         }
 
         Assert.That(identity.IsLockedOut(this.time), Is.False);
@@ -54,7 +54,7 @@ public class UserIdentityLockoutTests
         Assert.That(await Verify(identity, "wrong"), Is.EqualTo(AuthenticationResult.LockedOut));
         Assert.That(identity.IsLockedOut(this.time), Is.True);
         Assert.That(identity.LockoutEnd, Is.EqualTo(this.time.GetUtcNow() + Policy.LockoutDuration));
-        Assert.That(identity.AccessFailedCount, Is.Zero);
+        Assert.That(identity.FailedVerificationAttempts, Is.Zero);
     }
 
     [Test]
@@ -80,7 +80,7 @@ public class UserIdentityLockoutTests
         Assert.That(identity.IsLockedOut(this.time), Is.False);
         Assert.That(await Verify(identity), Is.EqualTo(AuthenticationResult.Succeeded));
         Assert.That(identity.LockoutEnd, Is.Null);
-        Assert.That(identity.AccessFailedCount, Is.Zero);
+        Assert.That(identity.FailedVerificationAttempts, Is.Zero);
     }
 
     [Test]
@@ -91,7 +91,7 @@ public class UserIdentityLockoutTests
         this.time.Advance(Policy.LockoutDuration);
 
         Assert.That(await Verify(identity, "wrong"), Is.EqualTo(AuthenticationResult.Failed));
-        Assert.That(identity.AccessFailedCount, Is.EqualTo(1));
+        Assert.That(identity.FailedVerificationAttempts, Is.EqualTo(1));
         Assert.That(identity.LockoutEnd, Is.Null);
     }
 
@@ -102,7 +102,7 @@ public class UserIdentityLockoutTests
         await FailTimes(identity, Policy.MaxFailedAttempts - 1);
 
         Assert.That(await Verify(identity), Is.EqualTo(AuthenticationResult.Succeeded));
-        Assert.That(identity.AccessFailedCount, Is.Zero);
+        Assert.That(identity.FailedVerificationAttempts, Is.Zero);
 
         Assert.That(await Verify(identity, "wrong"), Is.EqualTo(AuthenticationResult.Failed), "counter starts over");
     }
@@ -117,16 +117,17 @@ public class UserIdentityLockoutTests
         Assert.That(method.ConfirmTwoFactorSetup(Totp.ComputeCode(secret, step), this.time), Is.True);
         var wrongCode = Totp.ComputeCode(secret, step + 5);
 
-        AuthenticationResult result = default;
+        (AuthenticationResult, AuthenticationMethod) result = default;
         for (var i = 0; i < Policy.MaxFailedAttempts; i++)
         {
             Assert.That(await Verify(identity), Is.EqualTo(AuthenticationResult.TwoFactorRequired));
             result = await Verify(identity, code: wrongCode);
         }
 
-        Assert.That(result, Is.EqualTo(AuthenticationResult.LockedOut));
-        Assert.That(await Verify(identity, code: Totp.ComputeCode(secret, step + 1)), Is.EqualTo(AuthenticationResult.LockedOut),
-            "valid code is rejected while locked out");
+        Assert.That(result.Item1, Is.EqualTo(AuthenticationResult.LockedOut));
+        
+        result = await this.Verify(identity, code: Totp.ComputeCode(secret, step + 1));
+        Assert.That(result.Item1, Is.EqualTo(AuthenticationResult.LockedOut),"valid code is rejected while locked out");
     }
 
     [Test]

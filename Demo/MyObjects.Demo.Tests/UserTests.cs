@@ -113,7 +113,7 @@ namespace MyObjects.Demo.UnitTests
             await Then(async session =>
             {
                 var user = await session.Resolve(userRef);
-                Assert.That(user.Identity.AccessFailedCount, Is.Zero);
+                Assert.That(user.Identity.FailedVerificationAttempts, Is.Zero);
                 Assert.That(user.Identity.LockoutEnd, Is.Null);
             });
         }
@@ -161,7 +161,7 @@ namespace MyObjects.Demo.UnitTests
             await Then(async session =>
             {
                 var user = await session.Resolve(userRef);
-                Assert.That(user.Identity.AccessFailedCount, Is.Zero);
+                Assert.That(user.Identity.FailedVerificationAttempts, Is.Zero);
                 Assert.That(user.Identity.LockoutEnd, Is.Null);
             });
         }

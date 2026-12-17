@@ -1,5 +1,4 @@
 ﻿using System.Linq.Expressions;
-using Microsoft.AspNetCore.Identity;
 using MyObjects.NHibernate;
 
 namespace MyObjects.Identity
@@ -7,39 +6,6 @@ namespace MyObjects.Identity
     public interface IHasIdentity
     {
         UserIdentity Identity { get; }
-    }
-
-    public class NormalizedUserIdentifier : OpaqueStringBase<NormalizedUserIdentifier>, IOpaqueString<NormalizedUserIdentifier>
-    {
-        public static int MaxLength => 256;
-
-        private static readonly ILookupNormalizer UsernameNormalizer = new UpperInvariantLookupNormalizer();
-
-        public static NormalizedUserIdentifier CreateOrThrow(string rawValue)
-        {
-            if (!TryCreateFromRawValue(rawValue, out var username))
-            {
-                throw new ArgumentException("Invalid username", nameof(rawValue));
-            }
-
-            return username;
-        }
-        
-        public static bool TryCreateFromRawValue(string? rawValue, out NormalizedUserIdentifier username)
-        {
-            if (string.IsNullOrWhiteSpace(rawValue))
-            {
-                username = null!;
-                return false;
-            }
-
-            username = new NormalizedUserIdentifier(UsernameNormalizer.NormalizeName(rawValue.Trim()));
-            return true;
-        }
-        
-        private NormalizedUserIdentifier(string value) : base(value)
-        {
-        }
     }
 
     public class UserIdentity
@@ -67,7 +33,7 @@ namespace MyObjects.Identity
 
 
         /// <summary>Consecutive failed authentication attempts since the last success or lockout.</summary>
-        public virtual int AccessFailedCount { get; protected set; }
+        public virtual int FailedVerificationAttempts { get; protected set; }
 
         /// <summary>End of the current (or most recent) lockout; <c>null</c> when the identity has not been locked out.</summary>
         public virtual DateTimeOffset? LockoutEnd { get; protected set; }
@@ -99,7 +65,7 @@ namespace MyObjects.Identity
         /// <summary>Clears the failed-attempt counter and any active lockout.</summary>
         public virtual void Unlock()
         {
-            this.AccessFailedCount = 0;
+            this.FailedVerificationAttempts = 0;
             this.LockoutEnd = null;
         }
 
@@ -109,49 +75,49 @@ namespace MyObjects.Identity
         /// <see cref="LockoutPolicy.LockoutDuration"/>; while locked out, credentials are not checked at all and
         /// <see cref="AuthenticationResult.LockedOut"/> is returned.
         /// </summary>
-        public async virtual Task<AuthenticationResult> VerifyCredentials<TCredentials>(TCredentials credentials, TimeProvider timeProvider, LockoutPolicy? lockoutPolicy = null)
+        public async virtual Task<(AuthenticationResult, AuthenticationMethod?)> VerifyCredentials<TCredentials>(TCredentials credentials, TimeProvider timeProvider, LockoutPolicy? lockoutPolicy = null)
         {
             lockoutPolicy ??= LockoutPolicy.Default;
             var now = timeProvider.GetUtcNow();
 
             if (this.LockoutEnd > now)
-                return AuthenticationResult.LockedOut;
+                return (AuthenticationResult.LockedOut, null);
 
-            if (this.LockoutEnd != null)
-                this.Unlock();
+            var methods = await this.AuthenticationMethods.Initialized();
 
-            var methods = await this.AuthenticationMethods.Initialized(methods => methods.OfType<IAuthenticationMethod<TCredentials>>());
-
-            var twoFactorRequired = false;
+            AuthenticationMethod? twoFactorRequiredBy = null;
             foreach (var method in methods)
             {
-                var result = await method.VerifyCredentials(credentials, timeProvider);
-                if (result == AuthenticationResult.Succeeded)
+                if (method is IAuthenticationMethod<TCredentials> m)
                 {
-                    // this.Publish(new UserIdentityVerified(this, method.GetType().Name));
-                    this.Unlock();
-                    return AuthenticationResult.Succeeded;
-                }
+                    var result = await m.VerifyCredentials(credentials, timeProvider);
+                    if (result == AuthenticationResult.Succeeded)
+                    {
+                        // this.Publish(new UserIdentityVerified(this, method.GetType().Name));
+                        this.FailedVerificationAttempts = 0;
+                        return (AuthenticationResult.Succeeded, method);
+                    }
 
-                if (result == AuthenticationResult.TwoFactorRequired)
-                    twoFactorRequired = true;
+                    if (result == AuthenticationResult.TwoFactorRequired && twoFactorRequiredBy == null)
+                        twoFactorRequiredBy = method;
+                }
             }
 
             // The counter is deliberately not reset here: otherwise alternating "password only" and
             // "password + guessed code" attempts would allow unlimited TOTP guessing.
-            if (twoFactorRequired)
-                return AuthenticationResult.TwoFactorRequired;
+            if (twoFactorRequiredBy != null)
+                return (AuthenticationResult.TwoFactorRequired, twoFactorRequiredBy);
 
             // this.Publish(new UserIdentityVerificationFailed(this, method.GetType().Name, "Invalid credentials"));
-            this.AccessFailedCount++;
-            if (this.AccessFailedCount >= lockoutPolicy.MaxFailedAttempts)
+            this.FailedVerificationAttempts++;
+            if (this.FailedVerificationAttempts >= lockoutPolicy.MaxFailedAttempts)
             {
-                this.AccessFailedCount = 0;
+                this.FailedVerificationAttempts = 0;
                 this.LockoutEnd = now + lockoutPolicy.LockoutDuration;
-                return AuthenticationResult.LockedOut;
+                return (AuthenticationResult.LockedOut, null);
             }
 
-            return AuthenticationResult.Failed;
+            return (AuthenticationResult.Failed, null);
         }
 
         public virtual PasswordAuthenticationMethod AddPasswordAuthenticationMethod(string password)
@@ -162,8 +128,7 @@ namespace MyObjects.Identity
         }
 
         /// <summary>
-        /// Returns the identity's password authentication method, awaiting collection initialization
-        /// so a lazy NHibernate collection is never loaded synchronously.
+        /// Returns the identity's password authentication method, or throws if none exists.
         /// </summary>
         /// <exception cref="InvalidOperationException">The identity has no password authentication method.</exception>
         public async virtual Task<PasswordAuthenticationMethod> GetPasswordAuthenticationMethod()
